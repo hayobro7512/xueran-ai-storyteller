@@ -302,7 +302,7 @@ async function runDay() {
   for (const x of order) {
     if (!live() || G.s.dayOver) break;
     speaking = { seat: x, endsAt: Date.now() + SPEAK_MS };
-    say(`请${seatName(x)}发言。`); broadcast();
+    say(`请${x + 1}号发言。`); broadcast();
     if (brain && members[x]?.ai) { await aiStep(() => brain!.talk(G, x, 0)); await sleep(AI_GAP_MS); }
     else await new Promise<void>((res) => { const t = setTimeout(res, SPEAK_MS); turnDone = () => { clearTimeout(t); res(); }; });
     turnDone = null;
