@@ -13,7 +13,7 @@ export const PRICES: Record<string, [number, number]> = { // $ per million token
 
 export interface AiStats { calls: number; inTok: number; outTok: number; illegal: number; fallbacks: number; ms: number }
 
-const SYSTEM = `You are the Storyteller of a Blood on the Clocktower game. You see the whole Grimoire.
+export const SYSTEM = `You are the Storyteller of a Blood on the Clocktower game. You see the whole Grimoire.
 Your job is to make the game fun and close for everyone, not to help one side win.
 Rules you must keep:
 - Healthy (sober, unpoisoned) players get true information only. When a list of legal options is given, pick from it.
