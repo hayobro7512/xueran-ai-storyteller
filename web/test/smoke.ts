@@ -15,7 +15,8 @@ const bots = await Promise.all(Array.from({ length: 7 }, async (_, i) => {
     const s = JSON.parse(String(d)); if (s.t !== 'state') return;
     if (s.toast) toasts++;
     infos = Math.max(infos, s.infos?.length ?? 0);
-    if (s.prompt) { const o = s.prompt.options.filter((x: number) => s.players[x].alive); w.send(JSON.stringify({ t: 'choose', seats: o.slice(0, s.prompt.count) })); }
+    // bots pick randomly: always taking the first option made Monk and Imp cancel each other forever (day 26+, never ends)
+    if (s.prompt) { const o = s.prompt.options.filter((x: number) => s.players[x].alive); w.send(JSON.stringify({ t: 'choose', seats: o.sort(() => Math.random() - 0.5).slice(0, s.prompt.count) })); }
     if (s.vote?.canVote && s.vote.mine === null) w.send(JSON.stringify({ t: 'hand', up: Math.random() < 0.6 }));
     if (s.canNominate && Math.random() < 0.3) w.send(JSON.stringify({ t: 'nominate', of: s.players.filter((p: any) => !s.nominees.includes(p.seat))[0]?.seat }));
   });
@@ -29,6 +30,7 @@ while (T.phase !== 'over' && Date.now() - t0 < 60000) {
   if (T.phase === 'day' && !T.vote) { await new Promise((r) => setTimeout(r, 1500)); if (T.phase === 'day' && !T.vote) { nights++; table.send(JSON.stringify({ t: 'endDay' })); } }
   await new Promise((r) => setTimeout(r, 200));
 }
+if (T.phase !== 'over') console.log('STUCK', JSON.stringify({ph:T.phase,day:T.day,slot:T.slot,vote:T.vote,alive:T.alive.filter((p:any)=>p.alive).length,last:T.pubLog.slice(-3)}));
 assert.equal(T.phase, 'over', 'game finished');
 assert.ok(infos > 0, 'phones got private info');
 console.log('ok: game over after', nights, 'days;', T.pubLog.at(-1)?.slice(0, 40), `toasts=${toasts}`);
