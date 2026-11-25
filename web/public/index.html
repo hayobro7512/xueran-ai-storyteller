@@ -145,7 +145,7 @@ function render(){
  }else{
   const r=S.role,night=S.phase==='night';
   if(night)cls='awake';
-  h+=`<div class=top><span class=seat>${S.me.seat+1}</span><span class=phase>${night?'夜 晚':S.phase==='day'?'白 天':S.phase==='handout'?'发 身 份':'终 局'}</span><span class=mut>${esc(S.me.name)}</span></div>`;
+  h+=`<div class=top><span class=seat>${S.me.seat+1}</span><span class=phase>${night?'夜 晚':S.phase==='day'?(S.stage==='nominate'?'提 名':'发 言'):S.phase==='handout'?'发 身 份':'终 局'}</span><span class=mut>${esc(S.me.name)}</span></div>`;
   if(night)h+=`<div class=wake><h2>你被唤醒了</h2><div class=mut>${S.prompt?'请做出选择':'请查看你的信息'}</div></div>`;
   if(S.phase==='handout'&&localStorage.botcSeen===roleKey())h+=`<div class=hero style="padding-top:6vh"><div class=drop></div><h2>等待其他玩家查看身份</h2><p class=mut>所有人确认后,夜晚降临。</p></div>`;
   if(S.phase==='over')h+=`<div class="win ${S.winner}"><h1>${S.winner==='good'?'善良阵营获胜':'邪恶阵营获胜'}</h1></div>`;
@@ -153,6 +153,9 @@ function render(){
   if(!S.alive&&S.phase!=='over')h+=`<p class=mut style="text-align:center">☠ 你已死亡。仍可发言${S.ghostVote?',还剩一次幽灵票':',幽灵票已用'}。</p>`;
   if(S.prompt){const p=S.prompt;h+=`<div class=card><h3>${esc(p.title)}<span class=mut>选 ${p.count} 人 · ${sel.length}/${p.count}</span></h3><div class=grid>${p.options.map(i=>`<button class="tile ${sel.includes(i)?'sel':''} ${P(i).alive?'':'dead'}" onclick="pick(${i})"><span class=n>${i+1}</span><span class=nm>${esc(P(i).name)}</span></button>`).join('')}</div></div>
    <div class=sticky><button class=btn ${sel.length===p.count?'':'disabled'} onclick="send({t:'choose',seats:sel});sel=[]">确 认</button></div>`}
+  if(S.phase==='day'&&S.speaking&&!S.vote){const k=S.speaking;h+=k.mine?`<div class="card info" style="text-align:center"><h3 style="justify-content:center">轮到你发言</h3><div class=ring data-end="${k.endsAt}"></div><p class=mut>说完后点下面的按钮,交给下一位</p><button class=btn onclick="send({t:'done'})">发 言 完 毕</button></div>`
+   :`<div class=card style="text-align:center"><div class=mut>轮流发言</div><div class=serif style="font-size:24px;margin:6px 0">${nm(P(k.seat))}</div><div class=mut><span data-end="${k.endsAt}"></span> 秒</div></div>`}
+  else if(S.phase==='day'&&S.stage==='nominate'&&!S.vote&&!S.canNominate)h+=`<div class=card style="text-align:center"><div class=mut>提名阶段 · 说书人会在讨论结束后宣布入夜</div></div>`;
   if(S.vote){const v=S.vote;h+=`<div class=card style="border-color:#5a1a1f"><h3>投票处决<span class=mut>${nm(P(v.by))} 提名</span></h3><div class=ring style="font-size:44px">${v.of+1}号</div><div style="text-align:center" class=serif>${esc(P(v.of).name)}</div><div class=bar><i id=vbar></i></div>
    ${v.canVote?`<div class=vote2><button class="up ${v.mine===true?'sel':''}" onclick="send({t:'hand',up:true})">✋ 举手</button><button class="dn ${v.mine===false?'sel':''}" onclick="send({t:'hand',up:false})">不投</button></div>${!S.alive?'<p class=mut style="text-align:center;margin:10px 0 0">举手将用掉你的幽灵票</p>':''}`:'<p class=mut style="text-align:center">你没有投票权</p>'}</div>`}
   if(S.infos&&S.infos.length&&(S.awake||!night)){const xs=S.infos.slice().reverse();
@@ -167,7 +170,7 @@ function render(){
  if(h!==lastH){const o=[...app.querySelectorAll('details')].map(d=>d.open);lastH=h;app.innerHTML=h;app.querySelectorAll('details').forEach((d,i)=>{if(o[i])d.open=true})}
  tick()}
 // vote countdown bar, updated without re-rendering
-function tick(){const b=$('vbar');if(!b||!S||!S.vote)return;const left=Math.max(0,S.vote.endsAt-Date.now());b.style.width=Math.min(100,left/300)+'%'}
+function tick(){document.querySelectorAll('[data-end]').forEach(e=>e.textContent=Math.max(0,Math.ceil((e.dataset.end-Date.now())/1000)));const b=$('vbar');if(!b||!S||!S.vote)return;const left=Math.max(0,S.vote.endsAt-Date.now());b.style.width=Math.min(100,left/300)+'%'}
 setInterval(tick,1000);
 window.join=()=>{const v=$('n').value.trim();if(!v){toast('请输入名字');return}localStorage.botcName=v;localStorage.botcLast=v;errMsg='';send({t:'join',name:v});render()};
 render();
