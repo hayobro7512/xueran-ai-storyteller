@@ -13,10 +13,11 @@ export const PRICES: Record<string, [number, number]> = { // $ per million token
 
 export interface AiStats { calls: number; inTok: number; outTok: number; illegal: number; fallbacks: number; ms: number }
 
-const SYSTEM = `You are the Storyteller of a Blood on the Clocktower game (Trouble Brewing). You see the whole Grimoire.
+const SYSTEM = `You are the Storyteller of a Blood on the Clocktower game. You see the whole Grimoire.
 Your job is to make the game fun and close for everyone, not to help one side win.
 Rules you must keep:
 - Healthy (sober, unpoisoned) players get true information only. When a list of legal options is given, pick from it.
+- When the Vortox is alive, Townsfolk get false information only (the legal list already holds only false answers).
 - Drunk or poisoned players don't know it. You may give them any information their role could plausibly receive. Make lies believable: stay inside what that role could see, vary lies night to night, stay consistent with what you told them before, and cover the evil team's bluffs when that helps.
 Balance (from experienced storytellers):
 - Help the weaker side only through these legal choices: false or true info to drunk/poisoned players, whether the Recluse/Spy misregister, who dies instead of the Mayor.
@@ -32,8 +33,10 @@ function grimoire(g: Game): string {
   const lines = P.map((p) => {
     const tags = [p.alignment, p.alive ? 'alive' : 'dead'];
     if (p.role === 'drunk') tags.push(`thinks they are ${p.shownRole}`);
-    if (g.s.poisoned === p.seat) tags.push('POISONED');
+    if (g.poisoned(p)) tags.push('POISONED');
     if (g.s.redHerring === p.seat) tags.push('FT red herring');
+    if (p.gained) tags.push(`gained ${p.gained}`);
+    for (const m of g.s.mad.filter((x) => x.seat === p.seat)) tags.push(m.kind === 'mutant' ? 'must not claim Outsider' : `mad as ${m.as}${m.day ? ` on day ${m.day}` : ''}`);
     return `seat ${p.seat}: ${p.role} (${tags.join(', ')})`;
   });
   const pub = g.s.log
@@ -41,7 +44,7 @@ function grimoire(g: Game): string {
     .slice(-25)
     .map((e) => `day ${e.day}: ${e.type} ${JSON.stringify(Object.fromEntries(Object.entries(e).filter(([k]) => !['seq', 'day', 'phase', 'type', 'vis'].includes(k))))}`);
   const b = balance(g);
-  return `Day ${g.s.day}, ${g.s.phase}. Demon bluffs: ${g.s.bluffs.join(', ') || 'none'}.
+  return `Script ${g.s.script.name}. Day ${g.s.day}, ${g.s.phase}. Demon bluffs: ${g.s.bluffs.join(', ') || 'none'}.
 GRIMOIRE
 ${lines.join('\n')}
 HISTORY (latest)
@@ -60,26 +63,6 @@ const obj = (props: Record<string, unknown>) => ({
   required: [...Object.keys(props), 'reason'],
   additionalProperties: false,
 });
-
-/** Shape check for free-form (impaired) info. Returns an error string or null. */
-export function checkFreeInfo(g: Game, req: InfoRequest, a: Info): string | null {
-  const n = g.s.players.length;
-  const seat = (s: unknown) => Number.isInteger(s) && (s as number) >= 0 && (s as number) < n;
-  const team = ({ washerwoman: 'townsfolk', librarian: 'outsider', investigator: 'minion' } as Record<string, string>)[req.role];
-  if (team) {
-    if (!('players' in a)) return 'need players + role';
-    if (a.players.length === 0 && a.role === null && req.role === 'librarian') return null;
-    if (a.players.length !== 2 || a.players[0] === a.players[1] || !a.players.every(seat) || a.players.includes(req.seat)) return 'need 2 distinct other seats';
-    if (!a.role || ROLES[a.role]?.team !== team) return `role must be a ${team}`;
-    return null;
-  }
-  if (req.role === 'chef' || req.role === 'empath') {
-    if (!('count' in a) || !Number.isInteger(a.count) || a.count < 0 || a.count > (req.role === 'empath' ? 2 : n)) return 'bad count';
-    return null;
-  }
-  if (req.role === 'fortuneteller') return 'yes' in a && typeof a.yes === 'boolean' ? null : 'need yes';
-  return 'role' in a && a.role && ROLES[a.role] ? null : 'need a role id';
-}
 
 export function aiStoryteller(opts: { model?: string; effort?: 'low' | 'medium' | 'high'; client?: Anthropic; decisions?: Decision[] } = {}) {
   const model = opts.model ?? 'claude-haiku-5-5';
@@ -143,28 +126,27 @@ export function aiStoryteller(opts: { model?: string; effort?: 'low' | 'medium' 
     },
     info: async (g, req) => {
       const fb = await rules.info(g, req);
-      if (!req.impaired && req.truthful.length === 1) return req.truthful[0]; // nothing to decide
-      const who = `Seat ${req.seat} (${req.role}) wakes${req.targets ? `; they chose ${seatList(req.targets)}` : ''}. What they were told before:\n${pastInfo(g, req.seat)}`;
-      if (!req.impaired) {
-        const opts = req.truthful.length > 40 ? [fb, ...g.shuffle(req.truthful).slice(0, 39)] : req.truthful;
-        const list = opts.map((o, i) => `${i}: ${JSON.stringify(o)}`).join('\n');
-        return ask('info', g, `${who}\nThey are healthy: pick one true answer by number.\n${list}\nRule suggestion: ${JSON.stringify(fb)}.`,
-          obj({ option: { type: 'integer' } }), (j) => (opts[j.option] ? [opts[j.option], null] : [undefined, 'no such option']), fb, req.seat);
+      if (req.legal.length === 1) return req.legal[0]; // nothing to decide
+      const same = (a: Info, b: Info) => JSON.stringify(a) === JSON.stringify(b);
+      const isTrue = (o: Info) => req.truthful.some((t) => same(t, o));
+      let opts = req.legal;
+      if (opts.length > 40) { // ponytail: sample big answer sets (impaired pair info can have ~1000)
+        const pool = [fb, ...g.shuffle(opts.filter(isTrue)).slice(0, 15), ...g.shuffle(opts.filter((o) => !isTrue(o))).slice(0, 39)];
+        opts = pool.filter((o, i) => pool.findIndex((x) => same(x, o)) === i).slice(0, 40);
       }
-      const shape = ['washerwoman', 'librarian', 'investigator'].includes(req.role)
-        ? { players: { type: 'array', items: { type: 'integer' } }, role: { type: 'string', enum: [...Object.keys(ROLES), 'none'] } }
-        : req.role === 'chef' || req.role === 'empath' ? { count: { type: 'integer' } }
-        : req.role === 'fortuneteller' ? { yes: { type: 'boolean' } }
-        : { role: { type: 'string', enum: Object.keys(ROLES) } };
-      const truth = req.truthful.map((o) => JSON.stringify(o)).join(' or ');
-      return ask('info', g, `${who}\nThey are ${g.s.players[req.seat].role === 'drunk' ? 'the DRUNK' : 'POISONED'}: you may tell them anything their role could show. The true answer would be ${truth}. Rule suggestion: ${JSON.stringify(fb)}.${req.role === 'librarian' ? ' For "no outsiders" use players [] and role "none".' : ''}`,
-        obj(shape), (j) => {
-          const { reason: _r, ...rest } = j;
-          const a = ('role' in rest && rest.role === 'none' ? { ...rest, role: null } : rest) as Info;
-          if ('players' in a) a.players = [...a.players].sort((x, y) => x - y);
-          const err = checkFreeInfo(g, req, a);
-          return err ? [undefined, err] : [a, null];
-        }, fb, req.seat);
+      const list = opts.map((o, i) => `${i}: ${JSON.stringify(o)}${isTrue(o) ? ' (true)' : ''}`).join('\n');
+      const vortox = !req.impaired && !req.legal.some(isTrue);
+      const state = req.impaired ? `They are ${g.s.players[req.seat].role === 'drunk' ? 'the DRUNK' : 'POISONED'}: any option is allowed, a believable lie or the truth.`
+        : vortox ? 'The Vortox is alive: this Townsfolk must get FALSE info. Pick a believable lie.' : 'They are healthy: pick one true answer.';
+      const who = `Seat ${req.seat} (${req.role}) wakes${req.targets ? `; they chose ${seatList(req.targets)}` : ''}. What they were told before:\n${pastInfo(g, req.seat)}`;
+      return ask('info', g, `${who}\n${state} Pick by number.\n${list}\nRule suggestion: ${JSON.stringify(fb)}.`,
+        obj({ option: { type: 'integer' } }), (j) => (opts[j.option] ? [opts[j.option], null] : [undefined, 'no such option']), fb, req.seat);
+    },
+    artist: async (g, q) => {
+      const fb = g.random() < 0.5; // ponytail: no rule engine for free-form questions; only the LLM answers them properly
+      const how = q.impaired ? 'They are drunk/poisoned: answer either way.' : q.vortox ? 'The Vortox is alive: answer FALSELY.' : 'They are healthy: answer truthfully from the Grimoire.';
+      return ask('artist', g, `The Artist (seat ${q.seat}) privately asks: "${q.question}". ${how} If the question has no clear yes/no answer, pick the more helpful-to-the-game one.`,
+        obj({ yes: { type: 'boolean' } }), (j) => (typeof j.yes === 'boolean' ? [j.yes, null] : [undefined, 'need boolean']), fb, q.seat);
     },
     registers: async (g, q) => {
       const fb = await rules.registers(g, q);

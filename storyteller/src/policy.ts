@@ -53,13 +53,14 @@ function balanceOf(g: Game): Balance {
 // ---------- info helpers ----------
 const sameInfo = (a: Info, b: Info) => JSON.stringify(a) === JSON.stringify(b);
 
-/** The answer you'd give if Recluse/Spy registered as themselves (the "plain truth"). */
+/** The answer you'd give if Recluse/Spy registered as themselves (the "plain truth"). Trouble Brewing info roles only. */
 export function plainTruth(g: Game, req: InfoRequest): Info | undefined {
+  if (!INFO.includes(req.role)) return undefined;
   const P = g.s.players;
   return req.truthful.find((o) => {
     if ('players' in o) return o.role === null ? true : o.players.some((s) => P[s].role === o.role);
     if ('role' in o) return P[req.targets![0]].role === o.role;
-    if ('yes' in o) return o.yes === (req.targets!.some((t) => P[t].role === 'imp' || t === g.s.redHerring));
+    if ('yes' in o) return o.yes === (req.targets!.some((t) => ROLES[P[t].role].team === 'demon' || t === g.s.redHerring));
     if ('count' in o) return o.count === trueCount(g, req);
     return false;
   });
@@ -82,7 +83,7 @@ export function harmfulLie(g: Game, req: InfoRequest): Info {
   const bluff = g.s.bluffs.find((b) => ROLES[b].team === 'townsfolk') ?? g.pick(roleIds('townsfolk', g.s.script));
   switch (req.role) {
     case 'washerwoman': return { players: two(g.pick(g.random() < POLICY.falseVouchEvil ? evil : others), others), role: bluff }; // usually vouch for an evil player
-    case 'librarian': return { players: two(g.pick(good.length ? good : others), others), role: g.pick(['saint', 'recluse', 'butler']) };
+    case 'librarian': return { players: two(g.pick(good.length ? good : others), others), role: g.pick(roleIds('outsider', g.s.script)) };
     case 'investigator': return { players: two(g.pick(good.length ? good : others), good.length > 1 ? good : others), role: g.pick(roleIds('minion', g.s.script)) }; // frame good
     case 'chef': case 'empath': {
       const t = trueCount(g, req);
@@ -90,12 +91,16 @@ export function harmfulLie(g: Game, req: InfoRequest): Info {
       return { count: g.pick([...Array(max + 1).keys()].filter((c) => c !== t)) };
     }
     case 'fortuneteller': {
-      const real = req.targets!.some((t) => P[t].role === 'imp');
+      const real = req.targets!.some((t) => ROLES[P[t].role].team === 'demon');
       return { yes: !real }; // hide the demon, or cast doubt on two good players
     }
-    default: { // undertaker / ravenkeeper
+    case 'undertaker': case 'ravenkeeper': {
       const t = P[req.targets![0]];
       return { role: evilP(t) ? bluff : g.pick(roleIds('minion', g.s.script)) };
+    }
+    default: { // ponytail: no tailored lie for 江城·决 roles yet; any legal false answer
+      const lies = req.legal.filter((x) => !req.truthful.some((t) => sameInfo(t, x)));
+      return g.pick(lies.length ? lies : req.legal);
     }
   }
 }
@@ -129,11 +134,20 @@ export function ruleStoryteller(decisions: Decision[] = [], force?: Help): Story
     info: (g, req) => {
       const bal = balance(g);
       const truth = plainTruth(g, req) ?? req.truthful[0];
+      const legal = (x: Info) => req.legal.some((o) => sameInfo(o, x));
+      const vortox = !req.impaired && !legal(truth); // Townsfolk under the Vortox must get false info
       let a: Info;
       const mis = req.truthful.filter((o) => !sameInfo(o, truth));
-      if (req.impaired) a = g.random() < w(POLICY.poisonedFalse, bal.push) ? harmfulLie(g, req) : truth;
+      if (vortox) a = harmfulLie(g, req);
+      else if (req.impaired) a = g.random() < w(POLICY.poisonedFalse, bal.push) ? harmfulLie(g, req) : truth;
       else a = mis.length && g.random() < w(POLICY.misregister, bal.push) ? g.pick(mis) : truth;
-      note({ hook: 'info', seat: req.seat, answer: a, reason: `${req.role}${req.impaired ? ' (impaired)' : ''}, push ${bal.push}` });
+      let why = `${req.role}${req.impaired ? ' (impaired)' : vortox ? ' (Vortox)' : ''}, push ${bal.push}`;
+      if (!legal(a)) {
+        const t = req.legal.filter((o) => req.truthful.some((x) => sameInfo(x, o)));
+        a = g.pick(t.length ? t : req.legal);
+        why += '; lie was not legal, picked a legal answer';
+      }
+      note({ hook: 'info', seat: req.seat, answer: a, reason: why });
       return a;
     },
     registers: (g, q) => {

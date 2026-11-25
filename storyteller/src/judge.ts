@@ -2,7 +2,7 @@
 // Two calls: is the day over, and did a mad player (Cerenovus 洗脑, Pixie, Mutant) break madness.
 // No key or a failed call returns null, and the caller uses its own rule (timer / no penalty).
 import Anthropic from '@anthropic-ai/sdk';
-import { ROLES, type Game } from '../../engine/src/index.ts';
+import { ROLES, roleIds, type Game, type Mad } from '../../engine/src/index.ts';
 
 export interface Heard { day: number; seat: number | null; text: string; at: number }
 
@@ -37,12 +37,16 @@ export function judge(opts: { model?: string; client?: Anthropic } = {}) {
       `大家是否已经说完、没有人还想提名？如果是，结束白天（end=true），并给出一句说书人宣布入夜前的话（say）。如果还有人在讨论或明显想提名，end=false。`,
       { type: 'object', properties: { end: { type: 'boolean' }, say: { type: 'string' }, reason: { type: 'string' } }, required: ['end', 'say', 'reason'], additionalProperties: false }),
 
-    /** Did `seat` fail to act mad about being `as` today? broke=true lets the storyteller punish them. */
-    madness: (g: Game, seat: number, as: string, heard: Heard[]) => ask<{ broke: boolean; reason: string }>(
-      `${seat + 1}号 ${g.s.players[seat].name} 今天被要求"疯狂"地证明自己是【${ROLES[as]?.zh ?? as}】：必须努力让大家相信他是这个角色。` +
-      `如果他明确否认、声称自己是别的角色，或完全不提，就是没有遵守疯狂。\n今天的发言：\n${lines(g, heard.filter((h) => h.day === g.s.day))}\n\n` +
-      `他是否违反了疯狂（broke）？证据不足时判 false。`,
-      { type: 'object', properties: { broke: { type: 'boolean' }, reason: { type: 'string' } }, required: ['broke', 'reason'], additionalProperties: false }),
+    /** Did a mad player break their madness today? broke=true lets the storyteller punish them (or, for the Pixie, deny the ability). */
+    madness: (g: Game, m: Mad, heard: Heard[]) => {
+      const who = `${m.seat + 1}号 ${g.s.players[m.seat].name}`;
+      const as = ROLES[m.as]?.zh ?? m.as;
+      const rule = m.kind === 'mutant'
+        ? `${who} 今天必须"疯狂"地表现得自己不是外来者：如果他声称或承认自己是任何外来者（${roleIds('outsider', g.s.script).map((x) => ROLES[x].zh).join('、')}），就是没有遵守疯狂。`
+        : `${who} 今天被要求"疯狂"地证明自己是【${as}】：必须努力让大家相信他是这个角色。如果他明确否认、声称自己是别的角色，或完全不提，就是没有遵守疯狂。`;
+      return ask<{ broke: boolean; reason: string }>(`${rule}\n今天的发言：\n${lines(g, heard.filter((h) => h.day === g.s.day))}\n\n他是否违反了疯狂（broke）？证据不足时判 false。`,
+        { type: 'object', properties: { broke: { type: 'boolean' }, reason: { type: 'string' } }, required: ['broke', 'reason'], additionalProperties: false });
+    },
   };
 }
 export type Judge = ReturnType<typeof judge>;

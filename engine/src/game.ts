@@ -1,4 +1,4 @@
-// Headless Trouble Brewing rules engine. Plain code enforces the rules; every storyteller
+// Headless Blood on the Clocktower rules engine (Trouble Brewing + 江城·决 roles). Plain code enforces the rules; every storyteller
 // judgment call goes through the Storyteller hooks, every player choice through Agents.
 import { ROLES, DISTRIBUTION, TROUBLE_BREWING, roleIds, type RoleId, type Script, type Team } from './roles.ts';
 
@@ -13,26 +13,36 @@ export interface Player {
   alignment: Alignment;
   alive: boolean;
   ghostVote: boolean;
+  gained?: RoleId; // Pixie: ability gained when their Townsfolk died
 }
 
 // pair: washerwoman/librarian/investigator ({players: [], role: null} = "zero in play")
-// count: chef/empath; yes: fortune teller; role: undertaker/ravenkeeper
+// count: chef/empath/oracle; yes: fortune teller/seamstress/artist; role: undertaker/ravenkeeper/pixie
+// grandmother: {players: [x], role}; roles: dreamer [good, evil], godfather (outsiders in play)
 export type Info =
   | { players: number[]; role: RoleId | null }
   | { count: number }
   | { yes: boolean }
-  | { role: RoleId };
+  | { role: RoleId }
+  | { roles: RoleId[] };
 
 export interface InfoRequest {
   seat: number;
   role: RoleId; // ability being used (the Drunk's shown role)
   impaired: boolean; // drunk or poisoned: any well-formed Info is legal
-  truthful: Info[]; // every legal answer for a sober, healthy player (includes Recluse/Spy registrations)
-  targets?: number[]; // fortune teller / ravenkeeper picks
+  truthful: Info[]; // every true answer (includes Recluse/Spy registrations)
+  legal: Info[]; // what the storyteller may say: truthful; any well-formed answer if impaired; only false ones under the Vortox
+  targets?: number[]; // fortune teller / ravenkeeper / dreamer / seamstress picks
 }
 
-export type ChoiceKind = 'poisoner' | 'monk' | 'imp' | 'fortuneteller' | 'butler' | 'ravenkeeper';
-export interface ChoiceRequest { seat: number; kind: ChoiceKind; count: number; options: number[] }
+// 'imp' is any Demon's night kill.
+export type ChoiceKind = 'poisoner' | 'monk' | 'imp' | 'fortuneteller' | 'butler' | 'ravenkeeper'
+  | 'widow' | 'godfather' | 'gambler' | 'cerenovus' | 'seamstress' | 'dreamer' | 'moonchild';
+// optional: an empty pick means "not tonight" (Seamstress). roles: a character to pick too (Gambler, Cerenovus).
+export interface ChoiceRequest { seat: number; kind: ChoiceKind; count: number; options: number[]; optional?: boolean; roles?: RoleId[] }
+
+/** Madness: cerenovus (that day only), pixie and mutant (every day). day 0 = every day. */
+export interface Mad { seat: number; as: RoleId; kind: 'cerenovus' | 'pixie' | 'mutant'; day: number }
 
 export interface Storyteller {
   setup?(g: Game, n: number): M<RoleId[] | undefined>; // seat-ordered roles; omit for random
@@ -44,9 +54,15 @@ export interface Storyteller {
   registers(g: Game, q: { seat: number; as: Team; by: RoleId }): M<boolean>;
   mayorBounce(g: Game, mayor: number, options: number[]): M<number | null>; // null = Mayor dies
   starpass(g: Game, minions: number[]): M<number>;
+  // optional; random when missing. widowKnows: the good player who learns a Widow is in play.
+  stPick?(g: Game, what: 'widowKnows' | 'vigorPoison', options: number[]): M<number>;
+  artist?(g: Game, req: { seat: number; question: string; impaired: boolean; vortox: boolean }): M<boolean>;
 }
 
-export interface Agents { choose(g: Game, req: ChoiceRequest): M<number[]> }
+export interface Agents {
+  choose(g: Game, req: ChoiceRequest): M<number[]>;
+  chooseRole?(g: Game, req: ChoiceRequest & { roles: RoleId[] }): M<{ target: number; role: RoleId }>; // random when missing
+}
 
 export type Vis = 'public' | 'st' | number[];
 export interface GameEvent { seq: number; day: number; phase: Phase; type: string; vis: Vis; [k: string]: unknown }
@@ -66,6 +82,15 @@ export interface State {
   virginSpent: boolean;
   shotUsed: number[];
   diedTonight: number[];
+  widowPoison: number | null;
+  vigorPoison: number[]; // Townsfolk poisoned by minions the Vigormortis killed
+  keeps: number[]; // dead minions who keep their ability (Vigormortis)
+  mad: Mad[];
+  pixieOk: number[]; // Pixies who were mad enough at least one day
+  grandchild: Record<number, number>;
+  moonchild: { seat: number; fireAt: number; target: number | null }[]; // fires on the night with s.day >= fireAt
+  outsiderDied: boolean; // today (Godfather)
+  spent: string[]; // once-per-game abilities used: 'seamstress:3'
   // day state
   nominators: number[];
   nominees: number[];
@@ -92,19 +117,26 @@ export function mulberry32(state: number): [number, number] {
   return [((t ^ (t >>> 14)) >>> 0) / 4294967296, next];
 }
 
+/** Allowed outsider counts after setup modifiers (Baron +2, Vigormortis -1, Godfather -1 or +1). */
+export function outsiderCounts(base: number, roles: RoleId[]): number[] {
+  let xs = [base];
+  if (roles.includes('baron')) xs = xs.map((x) => x + 2);
+  if (roles.includes('vigormortis')) xs = xs.map((x) => x - 1);
+  if (roles.includes('godfather')) xs = xs.flatMap((x) => [x - 1, x + 1]);
+  return [...new Set(xs.map((x) => Math.max(0, x)))];
+}
+
 export function validateRoles(roles: RoleId[], script: Script = TROUBLE_BREWING): void {
   const n = roles.length;
   const dist = DISTRIBUTION[n];
   if (!dist) throw new RuleError(`player count ${n} not in 5-15`);
   if (new Set(roles).size !== n) throw new RuleError('duplicate role');
   for (const x of roles) if (!ROLES[x] || !script.roles.includes(x)) throw new RuleError(`role ${x} not on script ${script.name}`);
-  const [t, o, m, d] = dist;
-  const baron = roles.includes('baron') ? 2 : 0;
-  const want: Record<Team, number> = { townsfolk: t - baron, outsider: o + baron, minion: m, demon: d };
-  for (const team of Object.keys(want) as Team[]) {
-    const got = roles.filter((x) => teamOf(x) === team).length;
-    if (got !== want[team]) throw new RuleError(`${n} players need ${want[team]} ${team}, got ${got}`);
-  }
+  const [, o, m, d] = dist;
+  const got = (team: Team) => roles.filter((x) => teamOf(x) === team).length;
+  if (got('minion') !== m || got('demon') !== d) throw new RuleError(`${n} players need ${m} minion and ${d} demon`);
+  const outs = outsiderCounts(o, roles);
+  if (!outs.includes(got('outsider'))) throw new RuleError(`${n} players need ${outs.join(' or ')} outsider, got ${got('outsider')}`);
 }
 
 export class Game {
@@ -123,6 +155,7 @@ export class Game {
     const g = new Game({
       script: opts.script ?? TROUBLE_BREWING, rng: opts.seed ?? 1, day: 0, phase: 'setup', players: [], bluffs: [], redHerring: null, poisoned: null,
       protected: null, master: null, virginSpent: false, shotUsed: [], diedTonight: [], nominators: [], nominees: [],
+      widowPoison: null, vigorPoison: [], keeps: [], mad: [], pixieOk: [], grandchild: {}, moonchild: [], outsiderDied: false, spent: [],
       open: null, votes: [], executionDone: false, executed: null, dayOver: false, winner: null, winReason: null, log: [],
     }, st, agents);
     const roles = opts.roles ?? (await st.setup?.(g, n)) ?? g.randomRoles(n);
@@ -131,6 +164,7 @@ export class Game {
       seat, name: opts.names[seat], role, shownRole: role, alive: true, ghostVote: true,
       alignment: ['minion', 'demon'].includes(teamOf(role)) ? 'evil' : 'good',
     }));
+    for (const p of g.s.players) if (p.role === 'mutant') g.s.mad.push({ seat: p.seat, as: 'mutant', kind: 'mutant', day: 0 });
     const notInPlay = (team: Team) => roleIds(team, g.s.script).filter((x) => !roles.includes(x));
     const drunk = g.s.players.find((p) => p.role === 'drunk');
     if (drunk) drunk.shownRole = g.check(await st.drunkRole(g, drunk.seat, notInPlay('townsfolk')), notInPlay('townsfolk'), 'drunkRole');
@@ -164,13 +198,14 @@ export class Game {
   }
 
   randomRoles(n: number): RoleId[] {
-    const [t, o, m] = DISTRIBUTION[n];
-    const minions = this.shuffle(roleIds('minion', this.s.script)).slice(0, m);
-    const baron = minions.includes('baron') ? 2 : 0;
+    const [t, o, m, d] = DISTRIBUTION[n];
+    const evil = [...this.shuffle(roleIds('demon', this.s.script)).slice(0, d), ...this.shuffle(roleIds('minion', this.s.script)).slice(0, m)];
+    const outs = outsiderCounts(o, evil);
+    const k = Math.min(roleIds('outsider', this.s.script).length, outs.length === 1 ? outs[0] : this.pick(outs));
     return this.shuffle([
-      'imp', ...minions,
-      ...this.shuffle(roleIds('outsider', this.s.script)).slice(0, o + baron),
-      ...this.shuffle(roleIds('townsfolk', this.s.script)).slice(0, t - baron),
+      ...evil,
+      ...this.shuffle(roleIds('outsider', this.s.script)).slice(0, k),
+      ...this.shuffle(roleIds('townsfolk', this.s.script)).slice(0, t + o - k),
     ]);
   }
 
@@ -191,15 +226,37 @@ export class Game {
 
   get alive(): Player[] { return this.s.players.filter((p) => p.alive); }
   /** The ability a player is using: the Drunk uses (powerlessly) their shown role. */
-  ability(p: Player): RoleId { return p.role === 'drunk' ? p.shownRole : p.role; }
+  // ponytail: a Pixie's gained ability only covers night steps and info; passive ones (Virgin, Soldier...) check p.role.
+  ability(p: Player): RoleId { return p.gained ?? (p.role === 'drunk' ? p.shownRole : p.role); }
+  /** Alive, or a dead minion that keeps its ability (Vigormortis). */
+  working(p: Player): boolean { return p.alive || this.s.keeps.includes(p.seat); }
   poisoned(p: Player): boolean {
-    return this.s.poisoned === p.seat && this.s.players.some((q) => q.role === 'poisoner' && q.alive);
+    const on = (role: RoleId) => this.s.players.some((q) => q.role === role && this.working(q));
+    if (this.s.poisoned === p.seat && on('poisoner')) return true;
+    // uncertain rule: Widow's poison ends when the Widow dies
+    if (this.s.widowPoison === p.seat && on('widow')) return true;
+    if (this.s.vigorPoison.includes(p.seat) && on('vigormortis')) return true;
+    const nd = this.s.players.find((q) => q.role === 'nodashii' && q.alive);
+    return !!nd && this.tfNeighbors(nd.seat).includes(p.seat);
   }
   healthy(p: Player): boolean { return p.role !== 'drunk' && !this.poisoned(p); }
   /** Live, working copy of a role's ability. */
   active(role: RoleId): Player | undefined {
-    return this.s.players.find((p) => p.role === role && p.alive && this.healthy(p));
+    return this.s.players.find((p) => p.role === role && this.working(p) && this.healthy(p));
   }
+  get vortox(): boolean { return this.s.players.some((p) => p.role === 'vortox' && p.alive); }
+  /** Nearest living Townsfolk on each side (No Dashii, Vigormortis). Uncertain rule: dead players are skipped. */
+  tfNeighbors(seat: number): number[] {
+    const P = this.s.players;
+    const n = P.length;
+    const find = (dir: number) => {
+      for (let i = 1; i < n; i++) { const q = P[(seat + dir * i + n) % n]; if (q.alive && teamOf(q.role) === 'townsfolk') return q.seat; }
+      return -1;
+    };
+    return [...new Set([find(-1), find(1)])].filter((x) => x !== -1 && x !== seat);
+  }
+  /** Mad players the storyteller should judge today. */
+  madToday(): Mad[] { return this.s.mad.filter((m) => (m.day === 0 || m.day === this.s.day) && this.s.players[m.seat].alive); }
 
   /** Every (role, alignment) a player can register as. Only a healthy Recluse/Spy has more than one. */
   regs(p: Player): { role: RoleId; alignment: Alignment }[] {
@@ -218,21 +275,59 @@ export class Game {
     return !!(await this.st.registers(this, { seat, as: team, by }));
   }
 
-  async ask(seat: number, kind: ChoiceKind, count: number, options: number[]): Promise<number[]> {
-    const got = await this.agents.choose(this, { seat, kind, count, options });
-    if (got.length !== count || new Set(got).size !== count) throw new RuleError(`${kind}: need ${count} distinct picks`);
+  async ask(seat: number, kind: ChoiceKind, count: number, options: number[], optional = false): Promise<number[]> {
+    const got = await this.agents.choose(this, { seat, kind, count, options, ...(optional && { optional }) });
+    if (!(optional && got.length === 0) && (got.length !== count || new Set(got).size !== count)) throw new RuleError(`${kind}: need ${count} distinct picks`);
     got.forEach((x) => this.check(x, options, kind));
     this.emit('choice', 'st', { seat, kind, targets: got });
     return got;
   }
 
-  async inform(p: Player, truthful: Info[], targets?: number[]): Promise<void> {
+  /** Pick a player and a character (Gambler, Cerenovus). */
+  async askRole(seat: number, kind: ChoiceKind, options: number[], roles: RoleId[]): Promise<[number, RoleId]> {
+    const f = this.agents.chooseRole;
+    const got = f ? await f(this, { seat, kind, count: 1, options, roles }) : { target: this.pick(options), role: this.pick(roles) };
+    this.check(got.target, options, kind);
+    this.check(got.role, roles, kind);
+    this.emit('choice', 'st', { seat, kind, targets: [got.target], role: got.role });
+    return [got.target, got.role];
+  }
+
+  /** universe: every well-formed answer this role could get (used when impaired or under the Vortox). */
+  async inform(p: Player, truthful: Info[], universe: Info[], targets?: number[]): Promise<Info> {
     const impaired = !this.healthy(p);
     const role = this.ability(p);
-    const info = await this.st.info(this, { seat: p.seat, role, impaired, truthful, targets });
-    if (!impaired && !truthful.some((t) => key(t) === key(info))) throw new RuleError(`${role}: info ${key(info)} is false for a healthy player`);
+    const vortox = !impaired && teamOf(role) === 'townsfolk' && this.vortox;
+    const isTrue = new Set(truthful.map(key));
+    const all = [...new Map([...truthful, ...universe].map((x) => [key(x), x])).values()];
+    const lies = all.filter((x) => !isTrue.has(key(x)));
+    const legal = impaired ? all : vortox ? (lies.length ? lies : all) : truthful;
+    const info = await this.st.info(this, { seat: p.seat, role, impaired, truthful, legal, targets });
+    if (!legal.some((t) => key(t) === key(info))) throw new RuleError(`${role}: info ${key(info)} is not legal (${impaired ? 'impaired' : vortox ? 'Vortox: must be false' : 'false for a healthy player'})`);
     this.emit('info', [p.seat], { seat: p.seat, role, info, targets });
-    if (impaired) this.emit('impairedInfo', 'st', { seat: p.seat, role, info, truthful });
+    if (impaired || vortox) this.emit('impairedInfo', 'st', { seat: p.seat, role, info, truthful, vortox });
+    return info;
+  }
+
+  // ---------- answer universes (for impaired / Vortox info) ----------
+  private rolesOf(...teams: Team[]): RoleId[] { return this.s.script.roles.filter((x) => teams.includes(teamOf(x))); }
+  private counts(max: number): Info[] { return [...Array(max + 1).keys()].map((count) => ({ count })); }
+  private yesNo(): Info[] { return [{ yes: true }, { yes: false }]; }
+  private anyRole(): Info[] { return this.s.script.roles.map((role) => ({ role })); }
+  private anyPair(self: number, roles: RoleId[]): Info[] {
+    const others = this.s.players.map((p) => p.seat).filter((x) => x !== self);
+    const out: Info[] = [{ players: [], role: null }];
+    for (const a of others) for (const b of others) if (a < b) for (const role of roles) out.push({ players: [a, b], role });
+    return out;
+  }
+  private subsets(xs: RoleId[]): Info[] {
+    return [...Array(1 << xs.length).keys()].map((mask) => ({ roles: xs.filter((_, i) => mask & (1 << i)) }));
+  }
+  private grimoire(seat: number): void {
+    const P = this.s.players;
+    this.emit('grimoire', [seat], {
+      players: P.map((q) => ({ ...q, poisoned: this.poisoned(q) })), poisoned: this.s.poisoned, protected: this.s.protected, redHerring: this.s.redHerring, bluffs: this.s.bluffs,
+    });
   }
 
   // ---------- info calculations ----------
@@ -296,7 +391,7 @@ export class Game {
     if (this.s.winner) return;
     this.emit('dawn', 'public', { deaths: this.s.diedTonight });
     if (this.s.day === 0) this.s.day = 1;
-    Object.assign(this.s, { phase: 'day', nominators: [], nominees: [], open: null, votes: [], executionDone: false, executed: null, dayOver: false });
+    Object.assign(this.s, { phase: 'day', nominators: [], nominees: [], open: null, votes: [], executionDone: false, executed: null, dayOver: false, outsiderDied: false });
   }
 
   private async step(step: string): Promise<void> {
@@ -317,22 +412,99 @@ export class Game {
         const p = P[seat];
         if (this.ability(p) !== 'ravenkeeper') continue;
         const [t] = await this.ask(seat, 'ravenkeeper', 1, all);
-        await this.inform(p, this.roleInfo(t), [t]);
+        await this.inform(p, this.roleInfo(t), this.anyRole(), [t]);
       }
       return;
     }
-    for (const p of P.filter((q) => q.alive && this.ability(q) === step)) {
+    if (step === 'moonchild') {
+      for (const m of this.s.moonchild.filter((x) => this.s.day >= x.fireAt)) {
+        this.s.moonchild.splice(this.s.moonchild.indexOf(m), 1);
+        const alive = this.alive.map((q) => q.seat).filter((x) => x !== m.seat);
+        const t = m.target ?? (alive.length ? (await this.ask(m.seat, 'moonchild', 1, alive))[0] : null);
+        if (t !== null && P[t].alive && P[t].alignment === 'good') await this.die(P[t], 'moonchild');
+      }
+      return;
+    }
+    const pairs = (seat: number, team: Team) => this.inform(P[seat], this.pairInfo(seat, team), this.anyPair(seat, this.rolesOf(team)));
+    for (const p of P.filter((q) => this.working(q) && this.ability(q) === step)) {
       const others = all.filter((x) => x !== p.seat);
       switch (step) {
         case 'poisoner': { const [t] = await this.ask(p.seat, 'poisoner', 1, all); if (this.healthy(p)) this.s.poisoned = t; break; }
         case 'monk': { const [t] = await this.ask(p.seat, 'monk', 1, others); if (this.healthy(p)) this.s.protected = t; break; }
         case 'butler': { const [t] = await this.ask(p.seat, 'butler', 1, others); this.s.master = t; break; }
-        case 'imp': { const [t] = await this.ask(p.seat, 'imp', 1, all); if (this.healthy(p)) await this.demonKill(p, t); break; }
-        case 'washerwoman': await this.inform(p, this.pairInfo(p.seat, 'townsfolk')); break;
-        case 'librarian': await this.inform(p, this.pairInfo(p.seat, 'outsider')); break;
-        case 'investigator': await this.inform(p, this.pairInfo(p.seat, 'minion')); break;
-        case 'chef': await this.inform(p, this.countInfo((al) => all.filter((i) => al[i] === 'evil' && al[(i + 1) % n] === 'evil').length)); break;
-        case 'empath': { const nb = this.neighbors(p.seat); await this.inform(p, this.countInfo((al) => nb.filter((i) => al[i] === 'evil').length)); break; }
+        case 'imp': case 'nodashii': case 'vortox': case 'vigormortis': { const [t] = await this.ask(p.seat, 'imp', 1, all); if (this.healthy(p)) await this.demonKill(p, t); break; }
+        case 'washerwoman': await pairs(p.seat, 'townsfolk'); break;
+        case 'librarian': await pairs(p.seat, 'outsider'); break;
+        case 'investigator': await pairs(p.seat, 'minion'); break;
+        case 'chef': await this.inform(p, this.countInfo((al) => all.filter((i) => al[i] === 'evil' && al[(i + 1) % n] === 'evil').length), this.counts(Math.floor(n / 2))); break;
+        case 'empath': { const nb = this.neighbors(p.seat); await this.inform(p, this.countInfo((al) => nb.filter((i) => al[i] === 'evil').length), this.counts(2)); break; }
+        case 'oracle': {
+          const dead = all.filter((i) => !P[i].alive);
+          await this.inform(p, this.countInfo((al) => dead.filter((i) => al[i] === 'evil').length), this.counts(dead.length));
+          break;
+        }
+        case 'widow': {
+          this.grimoire(p.seat);
+          const [t] = await this.ask(p.seat, 'widow', 1, all);
+          if (this.healthy(p)) this.s.widowPoison = t;
+          const good = P.filter((q) => q.alignment === 'good').map((q) => q.seat);
+          const w = this.st.stPick ? this.check(await this.st.stPick(this, 'widowKnows', good), good, 'widowKnows') : this.pick(good);
+          this.emit('info', [w], { seat: w, role: 'widow', info: { role: 'widow' } });
+          break;
+        }
+        case 'godfather': {
+          if (this.s.day === 0) {
+            const outs = this.rolesOf('outsider');
+            await this.inform(p, [{ roles: outs.filter((x) => P.some((q) => q.role === x)) }], this.subsets(outs));
+          } else if (this.s.outsiderDied) {
+            const [t] = await this.ask(p.seat, 'godfather', 1, all);
+            if (this.healthy(p)) await this.die(P[t], 'godfather');
+          }
+          break;
+        }
+        case 'cerenovus': {
+          const [t, as] = await this.askRole(p.seat, 'cerenovus', all, this.rolesOf('townsfolk', 'outsider'));
+          if (!this.healthy(p)) break;
+          const day = Math.max(1, this.s.day);
+          this.s.mad.push({ seat: t, as, kind: 'cerenovus', day });
+          this.emit('mad', [t], { seat: t, as, day });
+          break;
+        }
+        case 'pixie': {
+          const tf = [...new Set(P.filter((q) => q.seat !== p.seat).flatMap((q) => this.regs(q).map((r) => r.role)).filter((x) => teamOf(x) === 'townsfolk'))];
+          const info = await this.inform(p, tf.map((role) => ({ role })), this.rolesOf('townsfolk').map((role) => ({ role })));
+          this.s.mad.push({ seat: p.seat, as: (info as { role: RoleId }).role, kind: 'pixie', day: 0 });
+          break;
+        }
+        case 'grandmother': {
+          const good = this.rolesOf('townsfolk', 'outsider');
+          const truthful = P.filter((q) => q.seat !== p.seat).flatMap((q) => this.regs(q).filter((r) => r.alignment === 'good' && good.includes(r.role)).map((r) => ({ players: [q.seat], role: r.role })));
+          const info = await this.inform(p, truthful, others.flatMap((x) => good.map((role) => ({ players: [x], role }))));
+          this.s.grandchild[p.seat] = (info as { players: number[] }).players[0];
+          break;
+        }
+        case 'dreamer': {
+          const [t] = await this.ask(p.seat, 'dreamer', 1, others);
+          const good = this.rolesOf('townsfolk', 'outsider');
+          const evil = this.rolesOf('minion', 'demon');
+          const truthful = this.regs(P[t]).flatMap((r) => (good.includes(r.role) ? evil.map((e) => ({ roles: [r.role, e] })) : good.map((x) => ({ roles: [x, r.role] }))));
+          await this.inform(p, truthful, good.flatMap((x) => evil.map((e) => ({ roles: [x, e] }))), [t]);
+          break;
+        }
+        case 'seamstress': {
+          if (this.s.spent.includes(`seamstress:${p.seat}`)) break;
+          const ts = await this.ask(p.seat, 'seamstress', 2, others, true);
+          if (!ts.length) break;
+          this.s.spent.push(`seamstress:${p.seat}`);
+          const [a, b] = ts;
+          await this.inform(p, [...new Set(this.alignCombos().map((al) => al[a] === al[b]))].map((yes) => ({ yes })), this.yesNo(), ts);
+          break;
+        }
+        case 'gambler': {
+          const [t, guess] = await this.askRole(p.seat, 'gambler', all, this.s.script.roles);
+          if (this.healthy(p) && !this.regs(P[t]).some((r) => r.role === guess)) await this.die(p, 'gambler');
+          break;
+        }
         case 'fortuneteller': {
           const ts = await this.ask(p.seat, 'fortuneteller', 2, all);
           const demonish = (x: number) => x === this.s.redHerring || this.regs(P[x]).some((r) => teamOf(r.role) === 'demon');
@@ -340,18 +512,18 @@ export class Game {
           const truthful: Info[] = [];
           if (ts.some(demonish)) truthful.push({ yes: true });
           if (ts.every(plain)) truthful.push({ yes: false });
-          await this.inform(p, truthful, ts);
+          await this.inform(p, truthful, this.yesNo(), ts);
           break;
         }
-        case 'undertaker': if (this.s.executed !== null) await this.inform(p, this.roleInfo(this.s.executed), [this.s.executed]); break;
-        case 'spy': this.emit('grimoire', [p.seat], { players: P.map((q) => ({ ...q })), poisoned: this.s.poisoned, protected: this.s.protected, redHerring: this.s.redHerring, bluffs: this.s.bluffs }); break;
+        case 'undertaker': if (this.s.executed !== null) await this.inform(p, this.roleInfo(this.s.executed), this.anyRole(), [this.s.executed]); break;
+        case 'spy': this.grimoire(p.seat); break;
       }
     }
   }
 
   private async demonKill(imp: Player, t: number): Promise<void> {
     const P = this.s.players;
-    if (t === imp.seat) return this.die(imp, 'starpass');
+    if (t === imp.seat) return this.die(imp, imp.role === 'imp' ? 'starpass' : 'demon');
     const safe = (x: Player) => !x.alive || this.s.protected === x.seat || (x.role === 'soldier' && this.healthy(x));
     let target = P[t];
     if (safe(target)) return;
@@ -365,20 +537,41 @@ export class Game {
       }
     }
     await this.die(target, 'demon');
+    if (target.alive) return;
+    for (const gm of P) if (gm.role === 'grandmother' && gm.alive && this.healthy(gm) && this.s.grandchild[gm.seat] === target.seat) await this.die(gm, 'grandmother');
+    if (imp.role === 'vigormortis' && teamOf(target.role) === 'minion') {
+      this.s.keeps.push(target.seat);
+      const nb = this.tfNeighbors(target.seat);
+      if (nb.length) {
+        const x = this.st.stPick ? this.check(await this.st.stPick(this, 'vigorPoison', nb), nb, 'vigorPoison') : this.pick(nb);
+        this.s.vigorPoison.push(x);
+        this.emit('vigorPoison', 'st', { minion: target.seat, seat: x });
+      }
+    }
   }
 
   // ---------- deaths & wins ----------
-  private async die(p: Player, cause: 'demon' | 'starpass' | 'execution' | 'slayer'): Promise<void> {
+  private async die(p: Player, cause: 'demon' | 'starpass' | 'execution' | 'slayer' | 'gambler' | 'godfather' | 'moonchild' | 'grandmother'): Promise<void> {
     if (!p.alive) return;
     const aliveBefore = this.alive.length;
+    const wasHealthy = this.healthy(p);
     p.alive = false;
+    if (this.s.phase === 'day' && teamOf(p.role) === 'outsider') this.s.outsiderDied = true;
+    if (p.role === 'moonchild' && wasHealthy) this.s.moonchild.push({ seat: p.seat, fireAt: Math.max(1, this.s.day) + 1, target: null });
+    for (const px of this.s.players) {
+      const m = this.s.mad.find((x) => x.seat === px.seat && x.kind === 'pixie');
+      if (m && m.as === p.role && px.alive && px.role === 'pixie' && this.healthy(px) && this.s.pixieOk.includes(px.seat) && !px.gained) {
+        px.gained = p.role;
+        this.emit('gained', [px.seat], { seat: px.seat, role: p.role });
+      }
+    }
     if (this.s.phase === 'night') this.s.diedTonight.push(p.seat);
     if (cause === 'execution') this.s.executed = p.seat;
     this.emit('death', this.s.phase === 'night' ? 'st' : 'public', { seat: p.seat, cause });
     if (p.role === 'saint' && cause === 'execution' && this.healthy(p)) return this.win('evil', 'Saint executed');
     if (teamOf(p.role) === 'demon') {
       const sw = this.active('scarletwoman');
-      if (sw && aliveBefore >= 5) this.become(sw, 'imp');
+      if (sw && aliveBefore >= 5) this.become(sw, p.role);
       else if (cause === 'starpass') {
         const minions = this.alive.filter((x) => teamOf(x.role) === 'minion').map((x) => x.seat);
         if (minions.length) this.become(this.s.players[this.check(await this.st.starpass(this, minions), minions, 'starpass')], 'imp');
@@ -467,18 +660,64 @@ export class Game {
     if (hit) await this.die(P[target], 'slayer');
   }
 
-  /** Tally votes, execute, check the Mayor. Call night() next. */
+  /** Who the votes so far would execute at day end, or null. */
+  pendingExecution(): number | null {
+    if (this.s.executionDone) return null;
+    const need = Math.ceil(this.alive.length / 2);
+    const top = Math.max(0, ...this.s.votes.map((v) => v.count));
+    const leaders = this.s.votes.filter((v) => v.count === top);
+    return top >= need && leaders.length === 1 ? leaders[0].of : null;
+  }
+
+  /** The storyteller's ruling on a mad player today (call before endDay). Returns true if they were executed. */
+  async madVerdict(seat: number, broke: boolean): Promise<boolean> {
+    this.dayCheck();
+    const ms = this.madToday().filter((m) => m.seat === seat);
+    if (!ms.length) throw new RuleError(`seat ${seat} is not mad today`);
+    const p = this.s.players[seat];
+    if (!broke) {
+      if (ms.some((m) => m.kind === 'pixie') && !this.s.pixieOk.includes(seat)) this.s.pixieOk.push(seat);
+      return false;
+    }
+    const punish = ms.some((m) => m.kind === 'cerenovus' || (m.kind === 'mutant' && this.healthy(p)));
+    if (!punish || this.s.executionDone || this.pendingExecution() !== null) return false;
+    this.emit('madExecution', 'public', { seat });
+    await this.execute(seat);
+    this.s.dayOver = true;
+    return true;
+  }
+
+  /** Moonchild: publicly choose a living player after learning they died. */
+  moonchildPick(seat: number, target: number): void {
+    const m = this.s.moonchild.find((x) => x.seat === seat && x.target === null);
+    if (!m) throw new RuleError('no Moonchild choice pending');
+    if (target === seat || !this.s.players[target]?.alive) throw new RuleError('Moonchild must choose another living player');
+    m.target = target;
+    this.emit('moonchildPick', 'public', { seat, target });
+  }
+
+  /** Artist: once per game, a private yes/no question. null if they can't ask. */
+  async artistAsk(seat: number, question: string): Promise<boolean | null> {
+    this.dayCheck();
+    const p = this.s.players[seat];
+    if (!p?.alive || this.ability(p) !== 'artist' || this.s.spent.includes(`artist:${seat}`)) return null;
+    this.s.spent.push(`artist:${seat}`);
+    const req = { seat, question, impaired: !this.healthy(p), vortox: this.healthy(p) && this.vortox };
+    const yes = this.st.artist ? !!(await this.st.artist(this, req)) : this.random() < 0.5;
+    this.emit('info', [seat], { seat, role: 'artist', info: { yes }, question });
+    if (req.impaired || req.vortox) this.emit('impairedInfo', 'st', { seat, role: 'artist', info: { yes }, question, vortox: req.vortox });
+    return yes;
+  }
+
+  /** Tally votes, execute, check the Mayor and Vortox. Call night() next. */
   async endDay(): Promise<void> {
     if (this.s.phase !== 'day') throw new RuleError('not daytime');
     if (this.s.open) throw new RuleError('a vote is still open');
-    if (!this.s.executionDone) {
-      const need = Math.ceil(this.alive.length / 2);
-      const top = Math.max(0, ...this.s.votes.map((v) => v.count));
-      const leaders = this.s.votes.filter((v) => v.count === top);
-      if (top >= need && leaders.length === 1) await this.execute(leaders[0].of);
-    }
+    const x = this.pendingExecution();
+    if (x !== null) await this.execute(x);
     if (this.s.winner) return;
     this.s.dayOver = true;
+    if (!this.s.executionDone && this.vortox) return this.win('evil', 'Vortox: no execution');
     if (!this.s.executionDone && this.alive.length === 3 && this.active('mayor')) return this.win('good', 'Mayor: 3 alive, no execution');
     this.emit('dayEnd', 'public', { executed: this.s.executed });
   }

@@ -1,4 +1,4 @@
-// Trouble Brewing (暗流涌动) role data. Ids, ability text and night order follow
+// Role data: Trouble Brewing (暗流涌动) plus the extra roles 江城·决 needs. Ids, ability text and night order follow
 // ThePandemoniumInstitute/botc-release resources/data (roles.json, nightsheet.json).
 // Private prototype data only: public builds swap in original roles (see page ai-storyteller-plan).
 
@@ -38,6 +38,22 @@ export const ROLES: Record<RoleId, Role> = Object.fromEntries([
   r('scarletwoman', 'minion', 'Scarlet Woman', '红唇女郎', 'If there are 5 or more players alive & the Demon dies, you become the Demon.'),
   r('baron', 'minion', 'Baron', '男爵', 'There are extra Outsiders in play. [+2 Outsiders]'),
   r('imp', 'demon', 'Imp', '小恶魔', 'Each night*, choose a player: they die. If you kill yourself this way, a Minion becomes the Imp.'),
+  // 江城·决 (Bad Moon Rising / Sects & Violets roles)
+  r('grandmother', 'townsfolk', 'Grandmother', '祖母', 'You start knowing a good player & their character. If the Demon kills them, you die too.'),
+  r('dreamer', 'townsfolk', 'Dreamer', '筑梦师', 'Each night, choose a player (not yourself): you learn 1 good & 1 evil character, 1 of which is correct.'),
+  r('gambler', 'townsfolk', 'Gambler', '赌徒', 'Each night*, choose a player & guess their character: if you guess wrong, you die.'),
+  r('oracle', 'townsfolk', 'Oracle', '神谕者', 'Each night*, you learn how many dead players are evil.'),
+  r('seamstress', 'townsfolk', 'Seamstress', '女裁缝', 'Once per game, at night, choose 2 players (not yourself): you learn if they are the same alignment.'),
+  r('pixie', 'townsfolk', 'Pixie', '变脸师', 'You start knowing 1 in-play Townsfolk. If you were mad that you were this character, you gain their ability when they die.'),
+  r('artist', 'townsfolk', 'Artist', '艺术家', 'Once per game, during the day, privately ask the Storyteller any yes/no question.'),
+  r('mutant', 'outsider', 'Mutant', '畸形秀演员', 'If you are "mad" about being an Outsider, you might be executed.'),
+  r('moonchild', 'outsider', 'Moonchild', '月之子', 'When you learn that you died, publicly choose 1 alive player. Tonight, if it was a good player, they die.'),
+  r('godfather', 'minion', 'Godfather', '教父', 'You start knowing which Outsiders are in play. If 1 died today, choose a player tonight: they die. [-1 or +1 Outsider]'),
+  r('cerenovus', 'minion', 'Cerenovus', '洗脑师', 'Each night, choose a player & a good character: they are "mad" they are this character tomorrow, or might be executed.'),
+  r('widow', 'minion', 'Widow', '寡妇', 'On your 1st night, look at the Grimoire & choose a player: they are poisoned. 1 good player knows a Widow is in play.'),
+  r('vortox', 'demon', 'Vortox', '涡流', 'Each night*, choose a player: they die. Townsfolk abilities yield false info. Each day, if no-one is executed, evil wins.'),
+  r('nodashii', 'demon', 'No Dashii', '诺达鲗', 'Each night*, choose a player: they die. Your 2 Townsfolk neighbors are poisoned.'),
+  r('vigormortis', 'demon', 'Vigormortis', '亡骨魔', 'Each night*, choose a player: they die. Minions you kill keep their ability & poison 1 Townsfolk neighbor. [-1 Outsider]'),
 ].map((x) => [x.id, x]));
 
 import NIGHT from './nightsheet.json' with { type: 'json' };
@@ -65,7 +81,8 @@ export function loadScript(json: unknown): Script {
 
 // Roles that have a night step in engine/src/game.ts. Scarlet Woman's slot is only "she is now the Imp",
 // which the engine logs the moment it happens, but she is still called so the call order hides nothing.
-const NIGHT_STEPS = new Set(['poisoner', 'washerwoman', 'librarian', 'investigator', 'chef', 'empath', 'fortuneteller', 'butler', 'spy', 'monk', 'scarletwoman', 'imp', 'ravenkeeper', 'undertaker']);
+const NIGHT_STEPS = new Set(['poisoner', 'washerwoman', 'librarian', 'investigator', 'chef', 'empath', 'fortuneteller', 'butler', 'spy', 'monk', 'scarletwoman', 'imp', 'ravenkeeper', 'undertaker',
+  'widow', 'godfather', 'cerenovus', 'pixie', 'grandmother', 'dreamer', 'seamstress', 'gambler', 'nodashii', 'vortox', 'vigormortis', 'moonchild', 'oracle']);
 
 export const TROUBLE_BREWING = makeScript('暗流涌动', ['washerwoman', 'librarian', 'investigator', 'chef', 'empath', 'fortuneteller', 'undertaker', 'monk', 'ravenkeeper',
   'virgin', 'slayer', 'soldier', 'mayor', 'butler', 'drunk', 'recluse', 'saint', 'poisoner', 'spy', 'scarletwoman', 'baron', 'imp']);
