@@ -60,7 +60,11 @@ function mic(){const on=R&&!micDenied&&document.getElementById('mic')?.checked;
  r.onend=()=>{if(rec===r){rec=null;mic()}};r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')micDenied=true};try{r.start()}catch{}}
 setInterval(mic,2000);
 // Storyteller voice: speak each new line once. window.say is the hook a better TTS replaces.
-window.say=window.say||(t=>{if(!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(t);u.lang='zh-CN';u.rate=.85;u.pitch=.8;speechSynthesis.speak(u)});
+// Yunjian mp3 from /tts (server cache/Azure/edge-tts), played one after another; browser voice if the server has none.
+let sayQ=Promise.resolve();
+window.say=window.say||(t=>{const a=fetch('/tts?t='+encodeURIComponent(t)).then(r=>r.status===200?r.blob():null).catch(()=>null);
+ sayQ=sayQ.then(()=>a).then(b=>new Promise(done=>{if(b){const au=new Audio(URL.createObjectURL(b));au.onended=au.onerror=done;au.play().catch(done);return}
+  if(!window.speechSynthesis)return done();const u=new SpeechSynthesisUtterance(t);u.lang='zh-CN';u.rate=.85;u.pitch=.8;u.onend=u.onerror=done;speechSynthesis.speak(u)}))});
 function voice(){const v=S.voice||[];if(spoken===null){spoken=new Set(v.map(x=>x.seq));return}
  for(const x of v)if(!spoken.has(x.seq)){spoken.add(x.seq);if(document.getElementById('tts').checked)say(x.text)}}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
