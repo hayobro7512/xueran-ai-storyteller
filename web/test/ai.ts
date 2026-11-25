@@ -1,5 +1,5 @@
 // AI seats test: 5 bot phones + 2 stub-brain AI seats (no API calls) finish a game; AI nominate, vote and "talk" on the table.
-process.env.SLOT_MS = '30'; process.env.VOTE_MS = '800'; process.env.AI_GAP_MS = '10'; process.env.PORT = '3918';
+process.env.SLOT_MS = '30'; process.env.VOTE_MS = '800'; process.env.SPEAK_MS = '100'; process.env.IDLE_MS = '600'; process.env.AI_GAP_MS = '10'; process.env.PORT = '3918';
 import assert from 'node:assert';
 import { WebSocket } from 'ws';
 const { server, setBrain } = await import('../server.ts');

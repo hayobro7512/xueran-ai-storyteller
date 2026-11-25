@@ -1,5 +1,5 @@
 // Smoke test: 7 bot "phones" + a table client play one full game over real WebSockets.
-process.env.SLOT_MS = '30'; process.env.VOTE_MS = '800'; process.env.PORT = '3917';
+process.env.SLOT_MS = '30'; process.env.VOTE_MS = '800'; process.env.SPEAK_MS = '100'; process.env.IDLE_MS = '600'; process.env.PORT = '3917';
 import assert from 'node:assert';
 import { WebSocket } from 'ws';
 const { server } = await import('../server.ts');

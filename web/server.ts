@@ -9,6 +9,7 @@ import QRCode from 'qrcode';
 import { Game, RuleError, ROLES, TROUBLE_BREWING, loadScript, type Script, type Agents, type ChoiceRequest, type GameEvent, type Storyteller } from '../engine/src/index.ts';
 import { ruleStoryteller } from '../storyteller/src/policy.ts';
 import { aiStoryteller } from '../storyteller/src/ai.ts';
+import { judge, type Heard } from '../storyteller/src/judge.ts';
 import { AIPlayers } from '../players/ai.ts';
 import { Llm } from '../players/llm.ts';
 
@@ -52,7 +53,8 @@ let lastVote: { of: number; count: number; voters: number[] } | null = null;
 const toasts = new Map<number, string>();
 // Claude storyteller when a key is set (npm start loads ../.env), else the free rule storyteller. Bad/failed Claude answers fall back to rules per call.
 const useAi = !!process.env.ANTHROPIC_API_KEY;
-let makeStoryteller: () => Storyteller = () => (useAi ? aiStoryteller().st : ruleStoryteller());
+const ST_MODEL = process.env.ST_MODEL ?? 'claude-sonnet-5-5'; // storyteller judgment: Sonnet; AI seats stay on Haiku (AI_MODEL)
+let makeStoryteller: () => Storyteller = () => (useAi ? aiStoryteller({ model: ST_MODEL }).st : ruleStoryteller());
 export const setStoryteller = (f: () => Storyteller) => { makeStoryteller = f; };
 
 // ---------- AI fill-in players (players/): seats added from the table screen, they talk Chinese on the table screen ----------
@@ -167,8 +169,8 @@ async function runNight() {
     slot = { i: i + 1, total: script.length, role: stepName(step) };
     say(callOf(step));
     broadcast();
+    const started = Date.now(); // before waitIdle: slow storyteller calls eat into the slot instead of lengthening it
     await waitIdle();
-    const started = Date.now();
     if (pending && pending.req.kind === step) {
       const p = pending;
       const engineRes = p.resolve;
@@ -206,7 +208,7 @@ async function runNight() {
   phase = G.s.winner ? 'over' : 'day';
   chatLog = [];
   broadcast();
-  if (phase === 'day' && brain) aiDay().catch(console.error);
+  if (phase === 'day') runDay().catch(console.error);
 }
 // ---------- day ----------
 async function startVote() {
@@ -226,7 +228,7 @@ async function startVote() {
   if (b && G.s.master !== null && voters.includes(b.seat) && !voters.includes(G.s.master)) voters = voters.filter((s) => s !== b.seat);
   G.vote(voters);
   lastVote = { of: v.of, count: voters.length, voters };
-  vote = null;
+  vote = null; lastAction = Date.now();
   flushPublic(); broadcast();
 }
 
@@ -245,32 +247,94 @@ async function aiStep(fn: () => Promise<unknown>) {
   if (g?.s.winner) phase = 'over';
   broadcast();
 }
-// AI seats talk on the table screen, then nominate; humans keep talking out loud and can nominate any time.
-async function aiDay() {
-  const G = g!, B = brain!, id = ++aiRun;
+// ---------- day: 轮流发言 (speaking turns by seat), then nominations, then the storyteller closes the day ----------
+const SPEAK_MS = Number(process.env.SPEAK_MS ?? 90000); // one player's turn; they can end it early on their phone
+const IDLE_MS = Number(process.env.IDLE_MS ?? 90000); // this long with no nomination or vote -> storyteller considers ending the day
+let speaking: { seat: number; endsAt: number } | null = null;
+let turnDone: (() => void) | null = null;
+let stage: 'talk' | 'nominate' = 'talk';
+let heard: Heard[] = []; // speech-to-text lines from the table/phones
+let lastAction = Date.now();
+const judgeAi = useAi ? judge({ model: ST_MODEL }) : null;
+
+async function runDay() {
+  const G = g!, id = ++aiRun;
   const live = () => id === aiRun && g === G && phase === 'day' && !G.s.winner;
-  const seats = () => G.shuffle(G.alive.map((p) => p.seat)).filter((s) => members[s]?.ai);
-  for (let r = 0; r < B.talkRounds; r++) for (const s of seats()) {
-    await sleep(AI_GAP_MS); if (!live()) return;
-    await aiStep(() => B.talk(G, s, r));
+  stage = 'talk';
+  const dawn = [...G.s.log].reverse().find((e) => e.type === 'dawn') as any;
+  const n = G.s.players.length;
+  const start = dawn?.deaths?.length ? dawn.deaths[0] + 1 : 0; // start after last night's first death, else seat 1
+  const order = Array.from({ length: n }, (_, i) => (start + i) % n).filter((x) => G.s.players[x].alive);
+  say('现在按座位顺序轮流发言。');
+  for (const x of order) {
+    if (!live() || G.s.dayOver) break;
+    speaking = { seat: x, endsAt: Date.now() + SPEAK_MS };
+    say(`请${seatName(x)}发言。`); broadcast();
+    if (brain && members[x]?.ai) { await aiStep(() => brain!.talk(G, x, 0)); await sleep(AI_GAP_MS); }
+    else await new Promise<void>((res) => { const t = setTimeout(res, SPEAK_MS); turnDone = () => { clearTimeout(t); res(); }; });
+    turnDone = null;
   }
+  speaking = null;
+  if (!live()) return;
+  stage = 'nominate'; lastAction = Date.now();
+  if (!G.s.dayOver) say('发言结束,现在开放提名。');
+  broadcast();
+  if (brain) aiNominate(G, id).catch(console.error);
+  while (live()) {
+    await sleep(Math.min(3000, IDLE_MS / 3));
+    if (!live() || vote) continue;
+    if (G.s.dayOver) return endDayNow(); // Virgin execution ends the day
+    const quiet = Date.now() - lastAction;
+    if (quiet < IDLE_MS) continue;
+    let line = '天色已晚,今天的讨论到此为止。';
+    if (judgeAi && quiet < IDLE_MS * 3) { // judge says keep going -> ask again in half the idle time; after 3x idle the day ends anyway
+      const j = await judgeAi.dayEnd(G, heard, Math.round(quiet / 1000));
+      if (!live() || vote) continue;
+      if (j && !j.end) { lastAction = Date.now() - IDLE_MS / 2; continue; }
+      if (j?.say) line = j.say;
+    }
+    say(line);
+    return endDayNow();
+  }
+}
+
+function endDayNow() {
+  aiRun++; turnDone?.(); speaking = null;
+  return act(async () => {
+    await g!.endDay(); flushPublic();
+    if (!g!.s.winner) { phase = 'night'; broadcast(); runNight().catch(console.error); brain?.summarize(g!).catch(console.error); }
+  });
+}
+
+// AI seats nominate after the speaking turns; humans nominate from their phones.
+async function aiNominate(G: Game, id: number) {
+  const B = brain!;
+  const live = () => id === aiRun && g === G && phase === 'day' && !G.s.winner;
+  const seats = () => G.shuffle(G.alive.map((p) => p.seat)).filter((x) => members[x]?.ai);
   let noms = 0;
-  for (const s of seats()) {
+  for (const x of seats()) {
     await sleep(AI_GAP_MS);
     while (vote && live()) await sleep(300);
     if (!live() || noms >= B.nominationsPerDay) return;
-    if (!G.s.players[s].alive || G.s.nominators.includes(s) || G.s.dayOver) continue;
-    const r = await B.nominationCall(G, s, noms).catch(() => null);
+    if (!G.s.players[x].alive || G.s.nominators.includes(x) || G.s.dayOver) continue;
+    const r = await B.nominationCall(G, x, noms).catch(() => null);
     const t = B.nomineeOf(G, r);
     if (t < 0 || !live() || vote) continue;
     noms++;
-    B.speak(G, s, `我提名${G.s.players[t].name}。${r.say ?? ''}`, 'accuse');
-    await aiStep(async () => { await G.nominate(s, t); if (G.s.open) startVote().catch(console.error); });
+    B.speak(G, x, `我提名${G.s.players[t].name}。${r.say ?? ''}`, 'accuse');
+    await aiStep(async () => { await G.nominate(x, t); if (G.s.open) startVote().catch(console.error); });
     while (vote && live()) await sleep(300);
   }
 }
 
 // ---------- messages ----------
+/** A transcript line. Without a seat, it belongs to whoever has the speaking turn. */
+function hear(seat: number | null, text: string) {
+  if (!g || !text.trim()) return;
+  heard.push({ day: g.s.day, seat: seat ?? speaking?.seat ?? null, text: text.trim().slice(0, 500), at: Date.now() });
+  heard = heard.slice(-300);
+}
+
 /** Handout ends and night 1 starts once every seat has seen its role. */
 function maybeBegin() {
   if (phase === 'handout' && ready.size >= members.length) runNight().catch(console.error);
@@ -288,7 +352,12 @@ function onPhone(m: Member, msg: any) {
     const p = pending; pending = null; p.resolve(xs);
   } else if (msg.t === 'ready' && phase === 'handout') {
     ready.add(mySeat); maybeBegin();
-  } else if (msg.t === 'nominate' && phase === 'day' && !vote) {
+  } else if (msg.t === 'done' && speaking?.seat === mySeat) {
+    turnDone?.();
+  } else if (msg.t === 'heard' && typeof msg.text === 'string') { // speech-to-text from this player's phone mic
+    hear(mySeat, msg.text);
+  } else if (msg.t === 'nominate' && phase === 'day' && stage === 'nominate' && !vote) {
+    lastAction = Date.now();
     act(async () => { await G.nominate(mySeat, msg.of); if (G.s.open) startVote().catch(console.error); }, mySeat);
   } else if (msg.t === 'hand' && vote && vote.eligible.includes(mySeat)) {
     vote.hands.set(mySeat, !!msg.up); broadcast();
@@ -320,11 +389,14 @@ function onTable(msg: any) {
   } else if (msg.t === 'begin' && phase === 'handout') { // table override when a phone has dropped
     ready = new Set(members.map((_, i) => i)); maybeBegin();
   } else if (msg.t === 'endDay' && phase === 'day' && g && !vote) {
-    aiRun++;
-    act(async () => { await g!.endDay(); flushPublic(); if (!g!.s.winner) { phase = 'night'; broadcast(); runNight().catch(console.error); brain?.summarize(g!).catch(console.error); } });
+    endDayNow();
+  } else if (msg.t === 'skip' && speaking) { // table: end the current speaker's turn
+    turnDone?.();
+  } else if (msg.t === 'heard' && g && typeof msg.text === 'string') { // speech-to-text from the table mic
+    hear(Number.isInteger(msg.seat) ? msg.seat : null, msg.text);
   } else if (msg.t === 'reset') {
     aiRun++; brain = null; chatLog = [];
-    g = null; phase = 'lobby'; members.length = 0; voice = []; ready = new Set(); pubLog = []; slot = null; vote = null; pending = null; nightDone = true; signal(); broadcast();
+    g = null; phase = 'lobby'; members.length = 0; voice = []; heard = []; turnDone?.(); speaking = null; ready = new Set(); pubLog = []; slot = null; vote = null; pending = null; nightDone = true; signal(); broadcast();
   }
 }
 
@@ -342,7 +414,8 @@ function snapPhone(m: Member) {
     awake: isAwake, buzz: buzz.get(seat) ?? 0, infos: infos[seat],
     prompt: pr ? { kind: pr.req.kind, title: KIND_ZH[pr.req.kind], count: pr.req.count, options: pr.req.options } : null,
     vote: vote ? { by: vote.by, of: vote.of, canVote: vote.eligible.includes(seat), mine: vote.hands.get(seat) ?? null, endsAt: vote.endsAt } : null,
-    canNominate: phase === 'day' && me.alive && !vote && !g.s.nominators.includes(seat) && !g.s.dayOver,
+    speaking: speaking ? { seat: speaking.seat, endsAt: speaking.endsAt, mine: speaking.seat === seat } : null, stage,
+    canNominate: phase === 'day' && stage === 'nominate' && me.alive && !vote && !g.s.nominators.includes(seat) && !g.s.dayOver,
     nominees: g.s.nominees,
     canSlay: phase === 'day' && me.alive && !vote && g.ability(me) === 'slayer' && !g.s.shotUsed.includes(seat),
     toast: toasts.get(seat) ?? null,
@@ -352,7 +425,7 @@ function snapPhone(m: Member) {
   return base;
 }
 function snapTable() {
-  return { t: 'state', phase, voice, scripts, script: scriptId, ready: { done: ready.size, total: members.length }, roster: members.map((x) => x.name), ai: members.map((x) => !!x.ai), canAi: !!makeBrain, chat: chatLog.slice(-40), pubLog, slot, day: g?.s.day ?? 0,
+  return { t: 'state', phase, voice, stage, speaking: speaking && g ? { seat: speaking.seat, name: seatName(speaking.seat), endsAt: speaking.endsAt } : null, scripts, script: scriptId, ready: { done: ready.size, total: members.length }, roster: members.map((x) => x.name), ai: members.map((x) => !!x.ai), canAi: !!makeBrain, chat: chatLog.slice(-40), pubLog, slot, day: g?.s.day ?? 0,
     alive: g ? g.s.players.map((p) => ({ name: p.name, seat: p.seat, alive: p.alive })) : [],
     vote: vote ? { by: seatNameSafe(vote.by), of: seatNameSafe(vote.of), done: vote.hands.size, total: vote.eligible.length } : null,
     lastVote: lastVote && g ? { of: seatNameSafe(lastVote.of), count: lastVote.count } : null, url: joinUrl() };
@@ -408,6 +481,6 @@ wss.on('connection', (ws, req) => {
 });
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop()!)) {
-  server.listen(PORT, () => console.log(`phones: ${joinUrl()}   speaker: http://localhost:${PORT}/table   storyteller: ${useAi ? 'Claude Haiku' : 'rules (no ANTHROPIC_API_KEY)'}`));
+  server.listen(PORT, () => console.log(`phones: ${joinUrl()}   speaker: http://localhost:${PORT}/table   storyteller: ${useAi ? ST_MODEL : 'rules (no ANTHROPIC_API_KEY)'}`));
 }
 export { server };
