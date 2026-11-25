@@ -98,12 +98,12 @@ function connect(){ws=new WebSocket((location.protocol==='https:'?'wss://':'ws:/
  ws.onclose=()=>setTimeout(connect,1000)}
 connect();
 // speech-to-text: browser recognition while it's my turn to speak (needs https or localhost for the mic)
-let rec=null;
+let rec=null,micDenied=false;
 function mic(){const on=S&&S.speaking&&S.speaking.mine,R=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!on||!R){if(rec){const r=rec;rec=null;r.stop()}return}
  if(rec)return;const r=rec=new R();r.lang='zh-CN';r.continuous=true;r.interimResults=false;
  r.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)send({t:'heard',text:e.results[i][0].transcript})};
- r.onend=()=>{if(rec===r){rec=null;mic()}};r.onerror=()=>{};try{r.start()}catch{}}
+ r.onend=()=>{if(rec===r){rec=null;if(!micDenied)mic()}};r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')micDenied=true};try{r.start()}catch{}}
 const send=o=>ws&&ws.readyState===1&&ws.send(JSON.stringify(o));
 let lock=null;const wl=()=>{try{!lock&&navigator.wakeLock&&navigator.wakeLock.request('screen').then(l=>{lock=l;l.onrelease=()=>lock=null}).catch(()=>{})}catch{}};
 document.addEventListener('click',wl);document.addEventListener('visibilitychange',()=>document.visibilityState==='visible'&&wl());
