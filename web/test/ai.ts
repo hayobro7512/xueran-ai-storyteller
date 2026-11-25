@@ -19,10 +19,13 @@ const table = await open('/ws-table');
 let T: any, sawChat = false; table.on('message', (d) => { T = JSON.parse(String(d)); if (T.chat?.length) sawChat = true; }); // seen in the handler: the game can end mid-wait
 const bots = await Promise.all(Array.from({ length: 5 }, async (_, i) => {
   const w = await open(); w.send(JSON.stringify({ t: 'join', name: 'bot' + i }));
+  let cur: any, tapping = false;
   w.on('message', (d) => {
-    const s = JSON.parse(String(d)); if (s.t !== 'state') return;
+    const s = cur = JSON.parse(String(d)); if (s.t !== 'state') return;
     if (s.prompt) w.send(JSON.stringify({ t: 'choose', seats: s.prompt.options.filter((x: number) => s.players[x].alive).slice(0, s.prompt.count) }));
     if (s.phase === 'handout' && !s.ready) w.send(JSON.stringify({ t: 'ready' }));
+    if (s.speaking?.mine) w.send(JSON.stringify({ t: 'done' }));
+    if (s.adv?.can && !tapping) { tapping = true; setTimeout(() => { tapping = false; if (cur.adv?.can && !cur.adv.mine) w.send(JSON.stringify({ t: 'stage' })); }, 30); }
     if (s.vote?.canVote && s.vote.mine === null) w.send(JSON.stringify({ t: 'hand', up: Math.random() < 0.7 }));
   });
   return w;
@@ -33,7 +36,7 @@ assert.equal(T.roster.length, 7); assert.equal(T.ai.filter(Boolean).length, 2);
 table.send(JSON.stringify({ t: 'start' }));
 const t0 = Date.now();
 while (T.phase !== 'over' && Date.now() - t0 < 60000) {
-  if (T.phase === 'day' && !T.vote) { await new Promise((r) => setTimeout(r, 1500)); if (T.phase === 'day' && !T.vote) table.send(JSON.stringify({ t: 'endDay' })); }
+  if (T.phase === 'day' && T.stage === 'nominate' && !T.vote) { await new Promise((r) => setTimeout(r, 1500)); if (T.phase === 'day' && !T.vote) table.send(JSON.stringify({ t: 'endDay' })); }
   await new Promise((r) => setTimeout(r, 200));
 }
 if (T.phase !== 'over') console.log(T.phase, T.day, T.slot, T.vote, T.pubLog.slice(-4), T.alive);

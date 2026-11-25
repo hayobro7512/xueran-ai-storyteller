@@ -40,8 +40,10 @@ const KIND_ZH: Record<string, string> = { poisoner: '选择要下毒的玩家', 
   widow: '选择要下毒的玩家', godfather: '选择今晚要杀的玩家', gambler: '选一名玩家并猜他的角色', cerenovus: '选一名玩家和一个善良角色',
   seamstress: '选两名玩家比较阵营(可以不使用)', dreamer: '选择一名玩家', moonchild: '选一名存活玩家:若他是善良的,他今晚死亡' };
 
-const SLOT_MS = Number(process.env.SLOT_MS ?? 15000); // every night slot lasts at least this long, in play or not
-const CHOOSE_MS = Number(process.env.CHOOSE_MS ?? 90000);
+const SLOT_MS = Number(process.env.SLOT_MS ?? 15000); // a night slot lasts a random 0.55-1.35x this (~8-20s), in play or not; at least this when a human is woken
+const slotLen = () => SLOT_MS * (0.55 + Math.random() * 0.8);
+const CHOOSE_MS = Number(process.env.CHOOSE_MS ?? 300000); // safety cutoff for a human's night pick, then the random fallback
+const NUDGE_MS = (process.env.NUDGE_MS ?? '20000,45000').split(',').map(Number); // re-buzz + "请尽快选择" at these marks
 const VOTE_MS = Number(process.env.VOTE_MS ?? 30000);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -60,7 +62,7 @@ let voiceSeq = 0;
 const say = (text: string) => { voice.push({ seq: ++voiceSeq, text }); voice = voice.slice(-20); };
 let awake = new Set<number>(); // seats whose phone is "woken"
 let buzz = new Map<number, number>(); // seat -> counter, phones vibrate when it changes
-let prompt = new Map<number, { type: 'choose'; req: ChoiceRequest }>();
+let prompt = new Map<number, { type: 'choose'; req: ChoiceRequest; nudge?: boolean }>();
 let vote: { by: number; of: number; hands: Map<number, boolean>; eligible: number[]; endsAt: number } | null = null;
 let lastVote: { of: number; count: number; voters: number[] } | null = null;
 const toasts = new Map<number, string>();
@@ -84,6 +86,7 @@ let chatLog: { name: string; text: string; kind: string }[] = [];
 // ---------- engine glue: night choices wait for phones ----------
 let pending: { req: ChoiceRequest; resolve: (x: number[], roles?: string[]) => void } | null = null;
 let nightDone = true;
+let skipPick: (() => void) | null = null; // table "跳过当前": resolve the human pick with the fallback
 let idleWaiters: (() => void)[] = [];
 const signal = () => { const w = idleWaiters; idleWaiters = []; w.forEach((f) => f()); };
 const curPending = () => pending; // a call, so TS doesn't keep `pending` narrowed to null across awaits
@@ -202,31 +205,38 @@ async function runNight() {
     say(callOf(step));
     broadcast();
     const started = Date.now(); // before waitIdle: slow storyteller calls eat into the slot instead of lengthening it
+    let len = slotLen();
     await waitIdle();
     // A step can ask more than once (Ravenkeeper, a gained ability). Demons all ask with kind 'imp'.
     for (let p = curPending(); p && (p.req.kind === step || G.ability(G.s.players[p.req.seat]) === step); p = curPending()) {
       const engineRes = p.resolve;
       const rand = () => G.shuffle(p.req.options.filter((o) => G.s.players[o].alive)).slice(0, p.req.count);
       let picked: number[], roles: string[] | undefined;
-      if (brain && members[p.req.seat]?.ai) { // AI seat: decide inside the same fixed slot; slow answers fall back to random so slot length never leaks
-        picked = await Promise.race([brain.choose(G, p.req).catch(() => rand()), sleep(Math.max(1000, SLOT_MS * 0.85)).then(rand)]);
+      if (brain && members[p.req.seat]?.ai) { // AI seat: decide inside the same random slot; slow answers fall back to random so slot length never leaks
+        picked = await Promise.race([brain.choose(G, p.req).catch(() => rand()), sleep(Math.max(1000, len * 0.85)).then(rand)]);
         pending = null;
       } else {
-        wake([p.req.seat]);
-        prompt.set(p.req.seat, { type: 'choose', req: p.req });
+        wake([p.req.seat]); len = Math.max(len, SLOT_MS);
+        const pr = { type: 'choose' as const, req: p.req, nudge: false };
+        prompt.set(p.req.seat, pr);
         broadcast();
-        picked = await new Promise<number[]>((res) => {
-          const t = setTimeout(() => res(p.req.optional ? [] : rand()), CHOOSE_MS);
-          p.resolve = (x, rs) => { clearTimeout(t); roles = rs; res(x); };
+        let ts: ReturnType<typeof setTimeout>[] = [];
+        picked = await new Promise<number[]>((res) => { // wait for the player; reminders never name a seat
+          skipPick = () => res(p.req.optional ? [] : rand());
+          ts = [setTimeout(skipPick, CHOOSE_MS), ...NUDGE_MS.map((ms, k) => setTimeout(() => { pr.nudge = true; wake([p.req.seat]); if (!k) say(`请${stepName(step)}尽快做出选择。`); broadcast(); }, ms))];
+          p.resolve = (x, rs) => { roles = rs; res(x); };
         });
+        ts.forEach(clearTimeout); skipPick = null;
         pending = null; prompt.delete(p.req.seat);
       }
       engineRes(picked, roles);
       await waitIdle();
     }
-    wake(deliver(step));
+    const got = deliver(step);
+    wake(got);
+    if (got.some((x) => !members[x]?.ai)) len = Math.max(len, SLOT_MS); // a human needs time to read
     broadcast();
-    await sleep(Math.max(0, SLOT_MS - (Date.now() - started)));
+    await sleep(Math.max(0, len - (Date.now() - started)));
     awake = new Set();
     say(closeOf(step));
     broadcast();
@@ -279,12 +289,20 @@ async function aiStep(fn: () => Promise<unknown>) {
   if (g?.s.winner) phase = 'over';
   broadcast();
 }
-// ---------- day: 轮流发言 (speaking turns by seat), then nominations, then the storyteller closes the day ----------
-const SPEAK_MS = Number(process.env.SPEAK_MS ?? 90000); // one player's turn; they can end it early on their phone
+// ---------- day: 私聊, then 公聊 (轮流发言 by seat + open talk), then nominations, then the storyteller closes the day ----------
+const SPEAK_MS = Number(process.env.SPEAK_MS ?? 90000); // after this a speaker gets "请准备总结发言"; the turn ends when they tap 发言完毕 (or the table skips)
 const IDLE_MS = Number(process.env.IDLE_MS ?? 90000); // this long with no nomination or vote -> storyteller considers ending the day
-let speaking: { seat: number; endsAt: number } | null = null;
+let speaking: { seat: number; endsAt: number; wrap?: boolean } | null = null;
 let turnDone: (() => void) | null = null;
-let stage: 'talk' | 'nominate' = 'talk';
+let stage: 'private' | 'talk' | 'nominate' = 'private';
+// Moving on from 私聊/公聊: a majority of living human seats tap (tap again to take it back), or the table overrides. No humans: AI move on after AI_GAP_MS.
+let advance = new Set<number>();
+let stageGo: (() => void) | null = null;
+const humans = () => members.flatMap((x, i) => (!x.ai && g?.s.players[i]?.alive ? [i] : []));
+const advCount = () => { const h = humans(); return { n: h.filter((x) => advance.has(x)).length, total: h.length }; };
+const enough = () => { const c = advCount(); return c.n * 2 > c.total; };
+const waitStage = () => (!humans().length ? sleep(AI_GAP_MS) : enough() ? Promise.resolve() : new Promise<void>((r) => { stageGo = () => { stageGo = null; r(); }; }));
+const setStage = (x: typeof stage) => { stage = x; advance = new Set(); };
 let heard: Heard[] = []; // speech-to-text lines from the table/phones
 let lastAction = Date.now();
 const judgeAi = useAi ? judge({ model: ST_MODEL }) : null;
@@ -292,8 +310,13 @@ const judgeAi = useAi ? judge({ model: ST_MODEL }) : null;
 async function runDay() {
   const G = g!, id = ++aiRun;
   const live = () => id === aiRun && g === G && phase === 'day' && !G.s.winner;
-  stage = 'talk';
+  setStage('private');
   moonchildPrompts(G);
+  say('现在是私聊时间。'); broadcast();
+  await waitStage();
+  if (!live()) return;
+  setStage('talk');
+  say('私聊结束,现在开始公聊。');
   const dawn = [...G.s.log].reverse().find((e) => e.type === 'dawn') as any;
   const n = G.s.players.length;
   const start = dawn?.deaths?.length ? dawn.deaths[0] + 1 : 0; // start after last night's first death, else seat 1
@@ -301,15 +324,20 @@ async function runDay() {
   say('现在按座位顺序轮流发言。');
   for (const x of order) {
     if (!live() || G.s.dayOver) break;
-    speaking = { seat: x, endsAt: Date.now() + SPEAK_MS };
+    const sp = speaking = { seat: x, endsAt: Date.now() + SPEAK_MS };
     say(`请${x + 1}号发言。`); broadcast();
     if (brain && members[x]?.ai) { await aiStep(() => brain!.talk(G, x, 0)); await sleep(AI_GAP_MS); }
-    else await new Promise<void>((res) => { const t = setTimeout(res, SPEAK_MS); turnDone = () => { clearTimeout(t); res(); }; });
+    else await new Promise<void>((res) => {
+      const t = setTimeout(() => { if (speaking === sp) { sp.wrap = true; say('请准备总结发言。'); broadcast(); } }, SPEAK_MS);
+      turnDone = () => { clearTimeout(t); res(); };
+    });
     turnDone = null;
   }
-  speaking = null;
+  speaking = null; broadcast();
   if (!live()) return;
-  stage = 'nominate'; lastAction = Date.now();
+  if (!G.s.dayOver) await waitStage(); // open talk until players vote to nominate
+  if (!live()) return;
+  setStage('nominate'); lastAction = Date.now(); // IDLE_MS counts from here
   if (!G.s.dayOver) say('发言结束,现在开放提名。');
   broadcast();
   if (brain) aiNominate(G, id).catch(console.error);
@@ -351,7 +379,7 @@ async function judgeMadness(G: Game) {
 }
 
 function endDayNow() {
-  aiRun++; turnDone?.(); speaking = null;
+  aiRun++; turnDone?.(); stageGo?.(); speaking = null;
   return act(async () => {
     for (const [s, x] of prompt) if (x.req.kind === 'moonchild') prompt.delete(s);
     await judgeMadness(g!);
@@ -416,6 +444,10 @@ function onPhone(m: Member, msg: any) {
     ready.add(mySeat); maybeBegin();
   } else if (msg.t === 'done' && speaking?.seat === mySeat) {
     turnDone?.();
+  } else if (msg.t === 'stage' && phase === 'day' && stage !== 'nominate' && humans().includes(mySeat)) { // 进入公聊/进入提名, tap again to take back
+    if (!advance.delete(mySeat)) advance.add(mySeat);
+    if (enough()) stageGo?.();
+    broadcast();
   } else if (msg.t === 'heard' && typeof msg.text === 'string') { // speech-to-text from this player's phone mic
     hear(mySeat, msg.text);
   } else if (msg.t === 'nominate' && phase === 'day' && stage === 'nominate' && !vote) {
@@ -454,10 +486,14 @@ function onTable(msg: any) {
     endDayNow();
   } else if (msg.t === 'skip' && speaking) { // table: end the current speaker's turn
     turnDone?.();
+  } else if (msg.t === 'advance' && phase === 'day') { // table: move on to 公聊/提名 now
+    stageGo?.();
+  } else if (msg.t === 'skipPick' && phase === 'night') { // table: stop waiting for the current night pick
+    skipPick?.();
   } else if (msg.t === 'heard' && g && typeof msg.text === 'string') { // speech-to-text from the table mic
     hear(Number.isInteger(msg.seat) ? msg.seat : null, msg.text);
   } else if (msg.t === 'reset') {
-    aiRun++; brain = null; chatLog = [];
+    aiRun++; brain = null; chatLog = []; stageGo?.();
     g = null; phase = 'lobby'; members.length = 0; voice = []; heard = []; turnDone?.(); speaking = null; ready = new Set(); pubLog = []; slot = null; vote = null; pending = null; nightDone = true; signal(); broadcast();
   }
 }
@@ -475,13 +511,14 @@ function snapPhone(m: Member) {
     players: P.map((p) => ({ seat: p.seat, name: p.name, alive: p.alive })),
     awake: isAwake, buzz: buzz.get(seat) ?? 0, infos: infos[seat],
     prompt: pr ? {
-      kind: pr.req.kind, title: KIND_ZH[pr.req.kind] ?? '请选择', count: pr.req.count, options: pr.req.options, optional: !!pr.req.optional,
+      kind: pr.req.kind, title: KIND_ZH[pr.req.kind] ?? '请选择', nudge: !!pr.nudge, count: pr.req.count, options: pr.req.options, optional: !!pr.req.optional,
       roles: pr.req.roles?.map((id) => ({ id, zh: zh(id), team: TEAM_ZH[ROLES[id].team] })), roleCount: pr.req.roles ? 1 : 0,
     } : null,
     mad: madNotice(g, seat),
     canAsk: phase === 'day' && me.alive && g.ability(me) === 'artist' && !g.s.spent.includes(`artist:${seat}`),
     vote: vote ? { by: vote.by, of: vote.of, canVote: vote.eligible.includes(seat), mine: vote.hands.get(seat) ?? null, endsAt: vote.endsAt } : null,
-    speaking: speaking ? { seat: speaking.seat, endsAt: speaking.endsAt, mine: speaking.seat === seat } : null, stage,
+    speaking: speaking ? { seat: speaking.seat, endsAt: speaking.endsAt, wrap: !!speaking.wrap, mine: speaking.seat === seat } : null, stage,
+    adv: phase === 'day' && stage !== 'nominate' && humans().length ? { ...advCount(), mine: advance.has(seat), can: humans().includes(seat) } : null,
     canNominate: phase === 'day' && stage === 'nominate' && me.alive && !vote && !g.s.nominators.includes(seat) && !g.s.dayOver,
     nominees: g.s.nominees,
     canSlay: phase === 'day' && me.alive && !vote && g.ability(me) === 'slayer' && !g.s.shotUsed.includes(seat),
@@ -497,7 +534,8 @@ function madNotice(G: Game, seat: number) {
   return m ? { role: zh(m.as), why: zh(m.kind) } : null;
 }
 function snapTable() {
-  return { t: 'state', phase, voice, stage, speaking: speaking && g ? { seat: speaking.seat, name: seatName(speaking.seat), endsAt: speaking.endsAt } : null, scripts, script: scriptId, ready: { done: ready.size, total: members.length }, roster: members.map((x) => x.name), ai: members.map((x) => !!x.ai), canAi: !!makeBrain, chat: chatLog.slice(-40), pubLog, slot, day: g?.s.day ?? 0,
+  return { t: 'state', phase, voice, stage, speaking: speaking && g ? { seat: speaking.seat, name: seatName(speaking.seat), endsAt: speaking.endsAt, wrap: !!speaking.wrap } : null,
+    adv: phase === 'day' && stage !== 'nominate' && humans().length ? advCount() : null, scripts, script: scriptId, ready: { done: ready.size, total: members.length }, roster: members.map((x) => x.name), ai: members.map((x) => !!x.ai), canAi: !!makeBrain, chat: chatLog.slice(-40), pubLog, slot, day: g?.s.day ?? 0,
     alive: g ? g.s.players.map((p) => ({ name: p.name, seat: p.seat, alive: p.alive })) : [],
     vote: vote ? { by: seatNameSafe(vote.by), of: seatNameSafe(vote.of), done: vote.hands.size, total: vote.eligible.length } : null,
     lastVote: lastVote && g ? { of: seatNameSafe(lastVote.of), count: lastVote.count } : null, url: joinUrl() };
