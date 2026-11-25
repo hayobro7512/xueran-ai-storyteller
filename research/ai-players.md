@@ -28,3 +28,12 @@ Not model passivity. The nomination call had `max_tokens` 300 and Sonnet's reply
 - Prompting good to nominate "almost every day" is needed, or the Demon wins by attrition.
 - Haiku 5.5 still has parse failures (10 in one game); needs bigger caps or a retry on bad JSON (not built).
 - Not done: Chinese-prompt game, human-in-the-loop test, retry on bad JSON.
+
+## Task 1868: AI seats in the phone app
+- Table screen (lobby) has "+ AI 玩家" / "− AI". Needs `ANTHROPIC_API_KEY`; model via `AI_MODEL` (default `claude-haiku-5-5`). Names are Chinese, seats marked 🤖.
+- Night: an AI seat picks inside its normal fixed slot (`brain.choose`, raced against 85% of `SLOT_MS`, random fallback), so slot length never reveals roles. Nothing is shown on any phone for it.
+- Day: AI seats speak Chinese on the table screen (5s apart, `AI_GAP_MS`), then nominate (max 2/day), defend, and raise hands in the normal vote. Humans talk aloud; AI cannot hear them, only sees public events and AI chat. Humans press "end day" as before.
+- Bad JSON now retries once with double the token cap.
+- Tests: `web/test/ai.ts` (stub brain, no API calls) plus the old smoke test; both pass (`npm test`).
+- Chinese headless game (Haiku 5.5, seed 3, 7 players): evil won day 3, $0.54, 122 calls, 0 unparsable replies. Chinese read naturally; evil kept its bluffs (Imp "Soldier", Spy "Fortune Teller").
+- Not tested live: a real phone game with AI seats and a real key.

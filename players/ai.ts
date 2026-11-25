@@ -19,6 +19,7 @@ export class AIPlayers implements Agents {
   transcript: string[] = [];
   nominationsPerDay = 2;
   talkRounds = 2;
+  onChat: ((seat: number, text: string, kind: Chat['kind']) => void) | null = null; // web: show lines on the table screen
 
   seats: number[];
   llm: Llm;
@@ -151,16 +152,17 @@ JSON: {"claims":{"Name":{"role":"Role name","info":"fake info or ''"}},"strategy
   }
 
   // ---------- day ----------
-  private speak(g: Game, seat: number, text: string, kind: Chat['kind'] = 'say'): boolean {
+  speak(g: Game, seat: number, text: string, kind: Chat['kind'] = 'say'): boolean {
     text = (text ?? '').trim();
     if (!text) return false;
     if (this.chat.slice(-6).some((c) => c.day === g.s.day && overlap(text, c.text) > 0.7)) { this.log(`[${this.nm(g, seat)}] suppressed echo: ${text}`); return false; }
     this.chat.push({ day: g.s.day, seat, text, kind });
+    this.onChat?.(seat, text, kind);
     this.log(`${this.nm(g, seat)}${kind === 'say' ? '' : ' (' + kind + ')'}: ${text}`);
     return true;
   }
 
-  private async talk(g: Game, seat: number, round: number) {
+  async talk(g: Game, seat: number, round: number) {
     const r = await this.llm.json(system(g.s.players.length, this.lang), this.ctx(g, seat,
       `Day ${g.s.day}, talk round ${round + 1} of ${this.talkRounds}. Speak to the town, or stay silent. If you have information to report (or fake info per your plan), report it once; do not repeat it each round.
 JSON: {"think":"<=40 words","say":"","claim":"role name you are publicly claiming, or null","slay":"player name to shoot if you are the Slayer, or null"}`), 700);
@@ -175,12 +177,31 @@ JSON: {"think":"<=40 words","say":"","claim":"role name you are publicly claimin
     }
   }
 
-  private async askVote(g: Game, seat: number, nominee: number, soFar: number[]) {
+  async askVote(g: Game, seat: number, nominee: number, soFar: number[]) {
     const need = Math.ceil(g.alive.length / 2);
     const r = await this.llm.json(system(g.s.players.length, this.lang), this.ctx(g, seat,
       `VOTE on ${this.nm(g, nominee)}. Votes so far: ${soFar.map((x) => this.nm(g, x)).join(', ') || 'none'} (${soFar.length}; ${need} needed to put them on the block). Execution is the town's only way to win. Vote YES only if you believe this player is evil enough, or you have to for your team.
 JSON: {"think":"<=30 words","vote":true|false}`), 700);
     return r?.vote === true;
+  }
+
+  /** Ask one seat whether to nominate; returns the raw reply (use nomineeOf to read it). */
+  async nominationCall(g: Game, seat: number, noms: number) {
+    const free = g.s.players.filter((p) => !g.s.nominees.includes(p.seat)).map((p) => p.name);
+    const r = await this.llm.json(system(g.s.players.length, this.lang), this.ctx(g, seat,
+      `Nominations. ${noms} nominated so far today (max ${this.nominationsPerDay}). If nobody is ever executed the Demon keeps killing and evil wins by attrition, so GOOD should nominate the most suspicious player almost every day (even a weak read beats none); EVIL should nominate to protect itself and frame good players. Nominate only someone you want executed today. Nominatable: ${free.join(', ')}. Use null to pass.
+JSON: {"think":"<=30 words","nominate":"Name or null","say":"your accusation, 1-2 sentences"}`), 700);
+    this.log(`  (${this.nm(g, seat)} nomination think: ${r ? `${r.nominate} / ${r.think}` : 'NO JSON'})`);
+    return r;
+  }
+  /** Seat index nominated by a nominationCall reply, or -1. */
+  nomineeOf(g: Game, r: any): number {
+    const t = r?.nominate ? g.s.players.findIndex((p) => p.name === r.nominate) : -1;
+    return t < 0 || g.s.nominees.includes(t) ? -1 : t;
+  }
+  async defend(g: Game, t: number, by: number) {
+    const d = await this.llm.json(system(g.s.players.length, this.lang), this.ctx(g, t, `You were nominated by ${this.nm(g, by)}. Defend yourself briefly (your real character stays private unless you choose to claim).\nJSON: {"say":""}`), 700);
+    this.speak(g, t, d?.say ?? '', 'defend');
   }
 
   async day(g: Game): Promise<void> {
@@ -190,20 +211,15 @@ JSON: {"think":"<=30 words","vote":true|false}`), 700);
     for (const seat of alive()) {
       if (g.s.winner || g.s.dayOver || noms >= this.nominationsPerDay) break;
       if (!g.s.players[seat].alive || g.s.nominators.includes(seat)) continue;
-      const free = g.s.players.filter((p) => !g.s.nominees.includes(p.seat)).map((p) => p.name);
-      const r = await this.llm.json(system(g.s.players.length, this.lang), this.ctx(g, seat,
-        `Nominations. ${noms} nominated so far today (max ${this.nominationsPerDay}). If nobody is ever executed the Demon keeps killing and evil wins by attrition, so GOOD should nominate the most suspicious player almost every day (even a weak read beats none); EVIL should nominate to protect itself and frame good players. Nominate only someone you want executed today. Nominatable: ${free.join(', ')}. Use null to pass.
-JSON: {"think":"<=30 words","nominate":"Name or null","say":"your accusation, 1-2 sentences"}`), 700);
-      this.log(`  (${this.nm(g, seat)} nomination think: ${r ? `${r.nominate} / ${r.think}` : 'NO JSON'})`);
-      const t = r?.nominate ? g.s.players.findIndex((p) => p.name === r.nominate) : -1;
-      if (t < 0 || g.s.nominees.includes(t)) continue;
+      const r = await this.nominationCall(g, seat, noms);
+      const t = this.nomineeOf(g, r);
+      if (t < 0) continue;
       noms++;
-      this.speak(g, seat, `I nominate ${this.nm(g, t)}. ${r.say ?? ''}`, 'accuse');
+      this.speak(g, seat, `${this.lang === 'zh' ? `我提名${this.nm(g, t)}。` : `I nominate ${this.nm(g, t)}.`} ${r.say ?? ''}`, 'accuse');
       await g.nominate(seat, t);
       if (!g.s.open) continue; // Virgin, or day ended
       if (g.s.players[t].alive && this.seats.includes(t)) {
-        const d = await this.llm.json(system(g.s.players.length, this.lang), this.ctx(g, t, `You were nominated by ${this.nm(g, seat)}. Defend yourself briefly (your real character stays private unless you choose to claim).\nJSON: {"say":""}`), 700);
-        this.speak(g, t, d?.say ?? '', 'defend');
+        await this.defend(g, t, seat);
       }
       const order = g.s.players.map((_, i) => (t + 1 + i) % g.s.players.length); // clockwise from nominee's left, nominee last
       const voters: number[] = [];

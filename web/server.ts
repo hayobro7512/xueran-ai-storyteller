@@ -8,6 +8,8 @@ import QRCode from 'qrcode';
 import { Game, RuleError, ROLES, FIRST_NIGHT, OTHER_NIGHT, type Agents, type ChoiceRequest, type GameEvent, type Storyteller } from '../engine/src/index.ts';
 import { ruleStoryteller } from '../storyteller/src/policy.ts';
 import { aiStoryteller } from '../storyteller/src/ai.ts';
+import { AIPlayers } from '../players/ai.ts';
+import { Llm } from '../players/llm.ts';
 
 const TEAM_ZH: Record<string, string> = { townsfolk: '镇民', outsider: '外来者', minion: '爪牙', demon: '恶魔' };
 const ABILITY_ZH: Record<string, string> = {
@@ -28,7 +30,7 @@ const CHOOSE_MS = Number(process.env.CHOOSE_MS ?? 90000);
 const VOTE_MS = Number(process.env.VOTE_MS ?? 30000);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-interface Member { token: string; name: string; ws: Set<WebSocket> }
+interface Member { token: string; name: string; ws: Set<WebSocket>; ai?: boolean }
 const members: Member[] = [];
 const tables = new Set<WebSocket>();
 let g: Game | null = null;
@@ -46,6 +48,17 @@ const toasts = new Map<number, string>();
 const useAi = !!process.env.ANTHROPIC_API_KEY;
 let makeStoryteller: () => Storyteller = () => (useAi ? aiStoryteller().st : ruleStoryteller());
 export const setStoryteller = (f: () => Storyteller) => { makeStoryteller = f; };
+
+// ---------- AI fill-in players (players/): seats added from the table screen, they talk Chinese on the table screen ----------
+type Brain = Pick<AIPlayers, 'choose' | 'planEvil' | 'talk' | 'nominationCall' | 'nomineeOf' | 'defend' | 'askVote' | 'summarize' | 'speak' | 'onChat' | 'nominationsPerDay' | 'talkRounds'>;
+let makeBrain: ((seats: number[]) => Brain) | null = useAi ? (seats) => new AIPlayers(seats, new Llm(process.env.AI_MODEL ?? 'claude-haiku-5-5'), 'zh') : null;
+export const setBrain = (f: ((seats: number[]) => Brain) | null) => { makeBrain = f; };
+const AI_GAP_MS = Number(process.env.AI_GAP_MS ?? 5000); // pause between AI lines so humans can talk too
+const AI_NAMES = ['小明', '阿花', '老王', '小红', '大壮', '阿杰', '小美', '老李', '阿强', '小雨', '阿宝', '老张', '小刚', '阿玲', '大伟'];
+let brain: Brain | null = null;
+let planned = false;
+let aiRun = 0; // bumped to cancel a running AI day
+let chatLog: { name: string; text: string; kind: string }[] = [];
 
 // ---------- engine glue: night choices wait for phones ----------
 let pending: { req: ChoiceRequest; resolve: (x: number[]) => void } | null = null;
@@ -129,15 +142,22 @@ async function runNight() {
     const started = Date.now();
     if (pending && pending.req.kind === step) {
       const p = pending;
-      wake([p.req.seat]);
-      prompt.set(p.req.seat, { type: 'choose', req: p.req });
-      broadcast();
       const engineRes = p.resolve;
-      const picked = await new Promise<number[]>((res) => {
-        const t = setTimeout(() => res(G.shuffle(p.req.options.filter((o) => G.s.players[o].alive)).slice(0, p.req.count)), CHOOSE_MS);
-        p.resolve = (x) => { clearTimeout(t); res(x); };
-      });
-      pending = null; prompt.delete(p.req.seat);
+      const rand = () => G.shuffle(p.req.options.filter((o) => G.s.players[o].alive)).slice(0, p.req.count);
+      let picked: number[];
+      if (brain && members[p.req.seat]?.ai) { // AI seat: decide inside the same fixed slot; slow answers fall back to random so slot length never leaks
+        picked = await Promise.race([brain.choose(G, p.req).catch(() => rand()), sleep(Math.max(1000, SLOT_MS * 0.85)).then(rand)]);
+        pending = null;
+      } else {
+        wake([p.req.seat]);
+        prompt.set(p.req.seat, { type: 'choose', req: p.req });
+        broadcast();
+        picked = await new Promise<number[]>((res) => {
+          const t = setTimeout(() => res(rand()), CHOOSE_MS);
+          p.resolve = (x) => { clearTimeout(t); res(x); };
+        });
+        pending = null; prompt.delete(p.req.seat);
+      }
       engineRes(picked);
       await waitIdle();
     }
@@ -152,8 +172,11 @@ async function runNight() {
   wake(deliver(null));
   slot = null; awake = new Set(); // phones keep showing new info via history
   flushPublic();
+  if (brain && !planned && !G.s.winner) { planned = true; await brain.planEvil(G).catch(console.error); }
   phase = G.s.winner ? 'over' : 'day';
+  chatLog = [];
   broadcast();
+  if (phase === 'day' && brain) aiDay().catch(console.error);
 }
 // ---------- day ----------
 async function startVote() {
@@ -163,6 +186,10 @@ async function startVote() {
   vote = { by: G.s.open.by, of: G.s.open.of, hands: new Map(), eligible, endsAt: Date.now() + VOTE_MS };
   const v = vote;
   broadcast();
+  if (brain) {
+    if (members[v.of]?.ai && G.s.players[v.of].alive) brain.defend(G, v.of, v.by).catch(console.error);
+    for (const s of eligible.filter((x) => members[x]?.ai)) brain.askVote(G, s, v.of, [...v.hands].filter(([, up]) => up).map(([x]) => x)).catch(() => false).then((up) => { if (vote === v) { v.hands.set(s, up); broadcast(); } });
+  }
   await new Promise<void>((res) => { const t = setInterval(() => { if (v.hands.size >= v.eligible.length || Date.now() >= v.endsAt) { clearInterval(t); res(); } }, 300); });
   let voters = eligible.filter((s) => v.hands.get(s));
   const b = G.s.players.find((p) => p.role === 'butler');
@@ -180,6 +207,37 @@ async function act(fn: () => Promise<void>, seat?: number) {
   flushPublic();
   if (g?.s.winner) phase = 'over';
   broadcast();
+}
+
+async function aiStep(fn: () => Promise<unknown>) {
+  try { await fn(); } catch (e) { if (!(e instanceof RuleError)) console.error(e); }
+  flushPublic();
+  if (g?.s.winner) phase = 'over';
+  broadcast();
+}
+// AI seats talk on the table screen, then nominate; humans keep talking out loud and can nominate any time.
+async function aiDay() {
+  const G = g!, B = brain!, id = ++aiRun;
+  const live = () => id === aiRun && g === G && phase === 'day' && !G.s.winner;
+  const seats = () => G.shuffle(G.alive.map((p) => p.seat)).filter((s) => members[s]?.ai);
+  for (let r = 0; r < B.talkRounds; r++) for (const s of seats()) {
+    await sleep(AI_GAP_MS); if (!live()) return;
+    await aiStep(() => B.talk(G, s, r));
+  }
+  let noms = 0;
+  for (const s of seats()) {
+    await sleep(AI_GAP_MS);
+    while (vote && live()) await sleep(300);
+    if (!live() || noms >= B.nominationsPerDay) return;
+    if (!G.s.players[s].alive || G.s.nominators.includes(s) || G.s.dayOver) continue;
+    const r = await B.nominationCall(G, s, noms).catch(() => null);
+    const t = B.nomineeOf(G, r);
+    if (t < 0 || !live() || vote) continue;
+    noms++;
+    B.speak(G, s, `我提名${G.s.players[t].name}。${r.say ?? ''}`, 'accuse');
+    await aiStep(async () => { await G.nominate(s, t); if (G.s.open) startVote().catch(console.error); });
+    while (vote && live()) await sleep(300);
+  }
 }
 
 // ---------- messages ----------
@@ -202,15 +260,26 @@ function onPhone(m: Member, msg: any) {
 }
 
 function onTable(msg: any) {
-  if (msg.t === 'start' && phase === 'lobby' && members.length >= 5) {
+  if (msg.t === 'addAi' && phase === 'lobby' && makeBrain && members.length < 15) {
+    const name = AI_NAMES.find((n) => !members.some((x) => x.name === n));
+    if (name) { members.push({ token: Math.random().toString(36).slice(2), name, ws: new Set(), ai: true }); broadcast(); }
+  } else if (msg.t === 'removeAi' && phase === 'lobby') {
+    const i = members.map((x) => !!x.ai).lastIndexOf(true);
+    if (i >= 0) { members.splice(i, 1); broadcast(); }
+  } else if (msg.t === 'start' && phase === 'lobby' && members.length >= 5) {
+    const aiSeats = members.flatMap((x, i) => (x.ai ? [i] : []));
+    brain = aiSeats.length && makeBrain ? makeBrain(aiSeats) : null; planned = false; chatLog = [];
+    if (brain) brain.onChat = (seat, text, kind) => { chatLog.push({ name: members[seat]?.name ?? '', text, kind }); broadcast(); };
     Game.create({ names: members.map((x) => x.name), seed: (Date.now() & 0x7fffffff) }, makeStoryteller(), agents).then((game) => {
       g = game; pubLog = []; flushed = 0; delivered.clear(); infos.length = 0;
       members.forEach(() => infos.push([]));
       runNight().catch(console.error);
     }, (e) => console.error(e));
   } else if (msg.t === 'endDay' && phase === 'day' && g && !vote) {
-    act(async () => { await g!.endDay(); flushPublic(); if (!g!.s.winner) { phase = 'night'; broadcast(); runNight().catch(console.error); } });
+    aiRun++;
+    act(async () => { await g!.endDay(); flushPublic(); if (!g!.s.winner) { phase = 'night'; broadcast(); runNight().catch(console.error); brain?.summarize(g!).catch(console.error); } });
   } else if (msg.t === 'reset') {
+    aiRun++; brain = null; chatLog = [];
     g = null; phase = 'lobby'; members.length = 0; pubLog = []; slot = null; vote = null; pending = null; nightDone = true; signal(); broadcast();
   }
 }
@@ -239,7 +308,7 @@ function snapPhone(m: Member) {
   return base;
 }
 function snapTable() {
-  return { t: 'state', phase, roster: members.map((x) => x.name), pubLog, slot, day: g?.s.day ?? 0,
+  return { t: 'state', phase, roster: members.map((x) => x.name), ai: members.map((x) => !!x.ai), canAi: !!makeBrain, chat: chatLog.slice(-40), pubLog, slot, day: g?.s.day ?? 0,
     alive: g ? g.s.players.map((p) => ({ name: p.name, seat: p.seat, alive: p.alive })) : [],
     vote: vote ? { by: seatNameSafe(vote.by), of: seatNameSafe(vote.of), done: vote.hands.size, total: vote.eligible.length } : null,
     lastVote: lastVote && g ? { of: seatNameSafe(lastVote.of), count: lastVote.count } : null, url: joinUrl() };

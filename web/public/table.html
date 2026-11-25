@@ -14,10 +14,11 @@ function say(t){if(document.getElementById('tts').checked&&window.speechSynthesi
 function cue(){const k=S.slot?S.slot.i:null;if(k!==lastSlot){if(k===1)say('天黑请闭眼。');else if(k)say('下一位,请查看手机。');else if(lastSlot)say('天亮了,请睁眼。');lastSlot=k}}
 const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 function render(){const s=S;let h='';
- if(s.phase==='lobby'){h=`<h1>🩸 血染钟楼</h1><div class=row><div class=card id=qr><img src=/qr.svg width=260><div class=mut>${esc(s.url)}</div></div><div class=card><h3>已加入 ${s.roster.length} 人(5–15)</h3>${s.roster.map((x,i)=>`<div>${i+1}. ${esc(x)}</div>`).join('')}<p><button ${s.roster.length>=5?'':'disabled'} onclick="send({t:'start'})">开始游戏</button></p></div></div>`}
+ if(s.phase==='lobby'){h=`<h1>🩸 血染钟楼</h1><div class=row><div class=card id=qr><img src=/qr.svg width=260><div class=mut>${esc(s.url)}</div></div><div class=card><h3>已加入 ${s.roster.length} 人(5–15)</h3>${s.roster.map((x,i)=>`<div>${i+1}. ${s.ai[i]?'🤖 ':''}${esc(x)}</div>`).join('')}<p>${s.canAi?`<button onclick="send({t:'addAi'})">+ AI 玩家</button><button onclick="send({t:'removeAi'})">− AI</button>`:'<span class=mut>(未设置 ANTHROPIC_API_KEY,无法添加 AI)</span>'}</p><p><button ${s.roster.length>=5?'':'disabled'} onclick="send({t:'start'})">开始游戏</button></p></div></div>`}
  else{h=`<h2>${s.phase==='night'?'🌙 第 '+(s.day+1)+' 夜':s.phase==='day'?'☀️ 第 '+s.day+' 天':'游戏结束'}</h2>`;
   if(s.slot)h+=`<div class=big>请看手机 ${s.slot.i} / ${s.slot.total}</div><p class=mut>每个环节时长固定,无论是否有人被唤醒。</p>`;
   h+=`<div class=row><div class=card>${s.alive.map(p=>`<div class="${p.alive?'':'dead'}">${p.seat+1}号 ${esc(p.name)}</div>`).join('')}</div><div class=card style="flex:1">${s.pubLog.slice().reverse().map(l=>`<div>${esc(l)}</div>`).join('')||'<span class=mut>暂无</span>'}</div></div>`;
+  if(s.chat&&s.chat.length)h+=`<div class=card style="margin-top:16px"><h3>🤖 AI 发言</h3>${s.chat.slice().reverse().map(c=>`<div><b>${esc(c.name)}</b>:${esc(c.text)}</div>`).join('')}</div>`;
   if(s.vote)h+=`<h3>投票中:${esc(s.vote.by)} 提名 ${esc(s.vote.of)}(${s.vote.done}/${s.vote.total} 已表态)</h3>`;
   if(s.phase==='day')h+=`<p><button ${s.vote?'disabled':''} onclick="send({t:'endDay'})">结束白天,结算处决并入夜</button></p>`;
   if(s.phase==='over')h+=`<button onclick="send({t:'reset'})">重新开始</button>`}

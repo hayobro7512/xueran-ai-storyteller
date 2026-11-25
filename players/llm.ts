@@ -42,9 +42,13 @@ export class Llm {
 
   /** Ask for one JSON object; returns null if the reply has none. */
   async json<T = any>(system: string, user: string, maxTokens?: number): Promise<T | null> {
-    const t = await this.ask(system, user, maxTokens);
-    const a = t.indexOf('{'), b = t.lastIndexOf('}');
-    if (a < 0 || b < a) return null;
-    try { return JSON.parse(t.slice(a, b + 1)); } catch { return null; }
+    // Retry once on bad/truncated JSON, with a bigger cap and a reminder.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const t = await this.ask(system, attempt ? user + '\n\nYour last reply was not valid JSON (maybe cut off). Reply with ONE short JSON object only.' : user, attempt ? (maxTokens ?? 700) * 2 : maxTokens);
+      const a = t.indexOf('{'), b = t.lastIndexOf('}');
+      if (a < 0 || b < a) continue;
+      try { return JSON.parse(t.slice(a, b + 1)); } catch { /* retry */ }
+    }
+    return null;
   }
 }
