@@ -40,12 +40,38 @@ export const ROLES: Record<RoleId, Role> = Object.fromEntries([
   r('imp', 'demon', 'Imp', '小恶魔', 'Each night*, choose a player: they die. If you kill yourself this way, a Minion becomes the Imp.'),
 ].map((x) => [x.id, x]));
 
-export const roleIds = (team: Team): RoleId[] => Object.values(ROLES).filter((x) => x.team === team).map((x) => x.id);
+import NIGHT from './nightsheet.json' with { type: 'json' };
 
-// From nightsheet.json, filtered to Trouble Brewing. scarletwoman's other-night slot is only
-// "tell her she is now the Imp", which the engine logs the moment it happens.
-export const FIRST_NIGHT: string[] = ['minioninfo', 'demoninfo', 'poisoner', 'washerwoman', 'librarian', 'investigator', 'chef', 'empath', 'fortuneteller', 'butler', 'spy'];
-export const OTHER_NIGHT: string[] = ['poisoner', 'monk', 'imp', 'ravenkeeper', 'empath', 'fortuneteller', 'undertaker', 'butler', 'spy'];
+/** A script (板子): which roles can appear and the order they wake. */
+export interface Script { name: string; roles: RoleId[]; firstNight: string[]; otherNight: string[] }
+
+const NIGHT_INFO = ['minioninfo', 'demoninfo'];
+/** Night order for a role list, from the official nightsheet. Only roles the engine runs at night are kept. */
+export function makeScript(name: string, roles: RoleId[]): Script {
+  const missing = roles.filter((x) => !ROLES[x]);
+  if (missing.length) throw new Error(`roles not implemented: ${missing.join(', ')}`);
+  const has = (x: string) => NIGHT_INFO.includes(x) || (roles.includes(x) && NIGHT_STEPS.has(x));
+  return { name, roles: [...roles], firstNight: NIGHT.firstNight.filter(has), otherNight: NIGHT.otherNight.filter(has) };
+}
+
+/** Load a botc script JSON (array of ids or {id} objects, optional _meta). */
+export function loadScript(json: unknown): Script {
+  if (!Array.isArray(json)) throw new Error('script must be a JSON array');
+  const norm = (x: string) => x.toLowerCase().replace(/[^a-z]/g, '');
+  const meta = json.find((x) => typeof x === 'object' && x?.id === '_meta');
+  const ids = json.map((x) => (typeof x === 'string' ? x : x?.id)).filter((x) => x && x !== '_meta').map(norm);
+  return makeScript(meta?.name ?? 'custom', ids);
+}
+
+// Roles that have a night step in engine/src/game.ts. Scarlet Woman's slot is only "she is now the Imp",
+// which the engine logs the moment it happens, but she is still called so the call order hides nothing.
+const NIGHT_STEPS = new Set(['poisoner', 'washerwoman', 'librarian', 'investigator', 'chef', 'empath', 'fortuneteller', 'butler', 'spy', 'monk', 'scarletwoman', 'imp', 'ravenkeeper', 'undertaker']);
+
+export const TROUBLE_BREWING = makeScript('暗流涌动', ['washerwoman', 'librarian', 'investigator', 'chef', 'empath', 'fortuneteller', 'undertaker', 'monk', 'ravenkeeper',
+  'virgin', 'slayer', 'soldier', 'mayor', 'butler', 'drunk', 'recluse', 'saint', 'poisoner', 'spy', 'scarletwoman', 'baron', 'imp']);
+export const roleIds = (team: Team, script: Script = TROUBLE_BREWING): RoleId[] => script.roles.filter((x) => ROLES[x].team === team);
+export const FIRST_NIGHT = TROUBLE_BREWING.firstNight;
+export const OTHER_NIGHT = TROUBLE_BREWING.otherNight;
 
 // players -> [townsfolk, outsiders, minions, demons], before the Baron's +2 outsiders.
 export const DISTRIBUTION: Record<number, [number, number, number, number]> = {

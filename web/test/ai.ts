@@ -22,6 +22,7 @@ const bots = await Promise.all(Array.from({ length: 5 }, async (_, i) => {
   w.on('message', (d) => {
     const s = JSON.parse(String(d)); if (s.t !== 'state') return;
     if (s.prompt) w.send(JSON.stringify({ t: 'choose', seats: s.prompt.options.filter((x: number) => s.players[x].alive).slice(0, s.prompt.count) }));
+    if (s.phase === 'handout' && !s.ready) w.send(JSON.stringify({ t: 'ready' }));
     if (s.vote?.canVote && s.vote.mine === null) w.send(JSON.stringify({ t: 'hand', up: Math.random() < 0.7 }));
   });
   return w;

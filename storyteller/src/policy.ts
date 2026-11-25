@@ -79,11 +79,11 @@ export function harmfulLie(g: Game, req: InfoRequest): Info {
   const good = others.filter((p) => !evilP(p) && p.alive);
   const evil = others.filter(evilP);
   const two = (a: Player, pool: Player[]) => [a.seat, g.pick(pool.filter((p) => p.seat !== a.seat)).seat].sort((x, y) => x - y);
-  const bluff = g.s.bluffs.find((b) => ROLES[b].team === 'townsfolk') ?? g.pick(roleIds('townsfolk'));
+  const bluff = g.s.bluffs.find((b) => ROLES[b].team === 'townsfolk') ?? g.pick(roleIds('townsfolk', g.s.script));
   switch (req.role) {
     case 'washerwoman': return { players: two(g.pick(g.random() < POLICY.falseVouchEvil ? evil : others), others), role: bluff }; // usually vouch for an evil player
     case 'librarian': return { players: two(g.pick(good.length ? good : others), others), role: g.pick(['saint', 'recluse', 'butler']) };
-    case 'investigator': return { players: two(g.pick(good.length ? good : others), good.length > 1 ? good : others), role: g.pick(roleIds('minion')) }; // frame good
+    case 'investigator': return { players: two(g.pick(good.length ? good : others), good.length > 1 ? good : others), role: g.pick(roleIds('minion', g.s.script)) }; // frame good
     case 'chef': case 'empath': {
       const t = trueCount(g, req);
       const max = req.role === 'empath' ? 2 : Math.max(2, t + 1);
@@ -95,7 +95,7 @@ export function harmfulLie(g: Game, req: InfoRequest): Info {
     }
     default: { // undertaker / ravenkeeper
       const t = P[req.targets![0]];
-      return { role: evilP(t) ? bluff : g.pick(roleIds('minion')) };
+      return { role: evilP(t) ? bluff : g.pick(roleIds('minion', g.s.script)) };
     }
   }
 }

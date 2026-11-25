@@ -1,6 +1,6 @@
 // Headless Trouble Brewing rules engine. Plain code enforces the rules; every storyteller
 // judgment call goes through the Storyteller hooks, every player choice through Agents.
-import { ROLES, FIRST_NIGHT, OTHER_NIGHT, DISTRIBUTION, roleIds, type RoleId, type Team } from './roles.ts';
+import { ROLES, DISTRIBUTION, TROUBLE_BREWING, roleIds, type RoleId, type Script, type Team } from './roles.ts';
 
 export type Alignment = 'good' | 'evil';
 type M<T> = T | Promise<T>;
@@ -53,6 +53,7 @@ export interface GameEvent { seq: number; day: number; phase: Phase; type: strin
 export type Phase = 'setup' | 'night' | 'day' | 'over';
 
 export interface State {
+  script: Script;
   rng: number;
   day: number; // 0 = first night; night N precedes day N
   phase: Phase;
@@ -91,12 +92,12 @@ export function mulberry32(state: number): [number, number] {
   return [((t ^ (t >>> 14)) >>> 0) / 4294967296, next];
 }
 
-export function validateRoles(roles: RoleId[]): void {
+export function validateRoles(roles: RoleId[], script: Script = TROUBLE_BREWING): void {
   const n = roles.length;
   const dist = DISTRIBUTION[n];
   if (!dist) throw new RuleError(`player count ${n} not in 5-15`);
   if (new Set(roles).size !== n) throw new RuleError('duplicate role');
-  for (const x of roles) if (!ROLES[x]) throw new RuleError(`unknown role ${x}`);
+  for (const x of roles) if (!ROLES[x] || !script.roles.includes(x)) throw new RuleError(`role ${x} not on script ${script.name}`);
   const [t, o, m, d] = dist;
   const baron = roles.includes('baron') ? 2 : 0;
   const want: Record<Team, number> = { townsfolk: t - baron, outsider: o + baron, minion: m, demon: d };
@@ -117,20 +118,20 @@ export class Game {
     this.agents = agents;
   }
 
-  static async create(opts: { names: string[]; roles?: RoleId[]; seed?: number }, st: Storyteller, agents: Agents): Promise<Game> {
+  static async create(opts: { names: string[]; roles?: RoleId[]; seed?: number; script?: Script }, st: Storyteller, agents: Agents): Promise<Game> {
     const n = opts.names.length;
     const g = new Game({
-      rng: opts.seed ?? 1, day: 0, phase: 'setup', players: [], bluffs: [], redHerring: null, poisoned: null,
+      script: opts.script ?? TROUBLE_BREWING, rng: opts.seed ?? 1, day: 0, phase: 'setup', players: [], bluffs: [], redHerring: null, poisoned: null,
       protected: null, master: null, virginSpent: false, shotUsed: [], diedTonight: [], nominators: [], nominees: [],
       open: null, votes: [], executionDone: false, executed: null, dayOver: false, winner: null, winReason: null, log: [],
     }, st, agents);
     const roles = opts.roles ?? (await st.setup?.(g, n)) ?? g.randomRoles(n);
-    validateRoles(roles);
+    validateRoles(roles, g.s.script);
     g.s.players = roles.map((role, seat) => ({
       seat, name: opts.names[seat], role, shownRole: role, alive: true, ghostVote: true,
       alignment: ['minion', 'demon'].includes(teamOf(role)) ? 'evil' : 'good',
     }));
-    const notInPlay = (team: Team) => roleIds(team).filter((x) => !roles.includes(x));
+    const notInPlay = (team: Team) => roleIds(team, g.s.script).filter((x) => !roles.includes(x));
     const drunk = g.s.players.find((p) => p.role === 'drunk');
     if (drunk) drunk.shownRole = g.check(await st.drunkRole(g, drunk.seat, notInPlay('townsfolk')), notInPlay('townsfolk'), 'drunkRole');
     if (g.s.players.some((p) => g.ability(p) === 'fortuneteller')) {
@@ -164,12 +165,12 @@ export class Game {
 
   randomRoles(n: number): RoleId[] {
     const [t, o, m] = DISTRIBUTION[n];
-    const minions = this.shuffle(roleIds('minion')).slice(0, m);
+    const minions = this.shuffle(roleIds('minion', this.s.script)).slice(0, m);
     const baron = minions.includes('baron') ? 2 : 0;
     return this.shuffle([
       'imp', ...minions,
-      ...this.shuffle(roleIds('outsider')).slice(0, o + baron),
-      ...this.shuffle(roleIds('townsfolk')).slice(0, t - baron),
+      ...this.shuffle(roleIds('outsider', this.s.script)).slice(0, o + baron),
+      ...this.shuffle(roleIds('townsfolk', this.s.script)).slice(0, t - baron),
     ]);
   }
 
@@ -205,8 +206,8 @@ export class Game {
     const own = [{ role: p.role, alignment: p.alignment }];
     if (this.poisoned(p)) return own;
     const span = (roles: RoleId[], aligns: Alignment[]) => roles.flatMap((role) => aligns.map((alignment) => ({ role, alignment })));
-    if (p.role === 'recluse') return span(['recluse', ...roleIds('minion'), ...roleIds('demon')], ['good', 'evil']);
-    if (p.role === 'spy') return span(['spy', ...roleIds('townsfolk'), ...roleIds('outsider')], ['evil', 'good']);
+    if (p.role === 'recluse') return span(['recluse', ...roleIds('minion', this.s.script), ...roleIds('demon', this.s.script)], ['good', 'evil']);
+    if (p.role === 'spy') return span(['spy', ...roleIds('townsfolk', this.s.script), ...roleIds('outsider', this.s.script)], ['evil', 'good']);
     return own;
   }
 
@@ -288,7 +289,7 @@ export class Game {
     Object.assign(this.s, { poisoned: null, protected: null, master: null, diedTonight: [] });
     this.emit('dusk', 'public');
     const first = this.s.day === 0;
-    for (const step of first ? FIRST_NIGHT : OTHER_NIGHT) {
+    for (const step of first ? this.s.script.firstNight : this.s.script.otherNight) {
       if (this.s.winner) break;
       await this.step(step);
     }
