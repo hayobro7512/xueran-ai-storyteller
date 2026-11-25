@@ -1,6 +1,6 @@
 # 血染钟楼 AI 说书人 (private, free, for our own group)
 
-In-person Trouble Brewing (暗流涌动) with no human storyteller. A laptop runs the table screen and speaker; each player uses their phone.
+In-person 血染钟楼 with no human storyteller. Scripts: 暗流涌动 (Trouble Brewing) and 江城·决 (12p and up, all 15 extra roles); 江城·启 and 梦殒春宵 are in scripts/ but not playable yet. A laptop runs the table screen and speaker; each player uses their phone.
 
 ## Run a game
 ```
@@ -8,10 +8,13 @@ cd web && npm i && npm start      # loads ../.env (ANTHROPIC_API_KEY) if present
 ```
 1. Open `http://localhost:3000/table` on the laptop. Everyone on the same wifi scans the QR code.
 2. iPhones: turn silent mode off (or use an earbud) so the wake beep plays. Tap 🔔 in the lobby to test.
-3. Optional: +AI on the table screen fills empty seats (needs the API key).
-4. Start. At night only your phone wakes you; every role slot lasts 15s so timing leaks nothing.
+3. Pick the script on the table screen. Optional: +AI fills empty seats (needs the API key).
+4. Keep the table laptop's mic on (听写): players speak in turn (轮流发言) and the storyteller listens, e.g. to judge 洗脑 madness and when to end the day.
+5. Start. At night only your phone wakes you; every role slot lasts 15s so timing leaks nothing.
 
-No key = free code-only storyteller, no AI seats. With a key: Claude storyteller (~$0.001/game) and AI seats (~$0.2-0.7 per AI-filled game).
+Voice: add AZURE_SPEECH_KEY and AZURE_SPEECH_REGION to .env (Azure Speech free tier) for the storyteller voice; without it the browser's voice is used.
+
+No key = free code-only storyteller, no AI seats. With a key: Claude Sonnet storyteller and AI seats (~$0.2-0.7 per AI-filled game).
 
 ## Parts
 - `engine/` rules engine, all 22 roles, 5-15 players (`npm test`: 27 tests)
@@ -21,5 +24,5 @@ No key = free code-only storyteller, no AI seats. With a key: Claude storyteller
 - `research/` storyteller craft, in-person design, existing AI games, AI players
 
 ## Not done
-Real-phone test, Chinese voice for the speaker (Deepgram in linklane is English-only), balance tuning with real games, Travellers/jinxes, WeChat mini-program (web page opens inside WeChat for now).
+Real-phone test, picking the Azure voice by ear, balance tuning with real games, Travellers/jinxes, WeChat mini-program (web page opens inside WeChat for now).
 Role names/text belong to The Pandemonium Institute: keep this private and free unless licensed.
