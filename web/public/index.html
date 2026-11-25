@@ -31,6 +31,7 @@ input{width:100%;background:#0f0d11;font-size:18px;text-align:center;letter-spac
 .chip.dead{color:var(--dim);text-decoration:line-through}.chip.me{border-color:var(--gold);color:var(--gold)}
 pre{white-space:pre-wrap;margin:0;font:inherit}
 details summary{cursor:pointer;color:var(--mut);font-size:14px;list-style:none}details summary::before{content:"▸ "}details[open] summary::before{content:"▾ "}
+.news{font-family:var(--serif);text-align:center;color:#d8c9b0;padding:10px 14px;margin:8px 0 0;border-top:1px solid #3a2e1c;border-bottom:1px solid #3a2e1c;background:linear-gradient(90deg,transparent,#1f1a12,transparent);animation:rise .5s}
 .log div{font-size:14px;color:var(--mut);padding:5px 0;border-bottom:1px solid #1d1a1f}
 .info{border-color:#5a4a2a;background:linear-gradient(180deg,#1f1a12,#141217)}.info pre{font-family:var(--serif);font-size:19px;line-height:1.7}
 .ring{font-family:var(--serif);font-size:64px;font-weight:800;text-align:center;line-height:1;margin:10px 0 2px}
@@ -82,7 +83,7 @@ body.pulse::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
 <div id="night"><div class="moon"></div>夜 幕 降 临<br><small style="letter-spacing:.2em;margin-top:14px">请闭眼 · 屏幕朝下</small></div>
 <div id="hand"></div><div id="sheet"></div><div id="toast"></div>
 <script>
-const $=id=>document.getElementById(id),app=$('app');let S=null,ws,sel=[],lastBuzz=0,errMsg='',lastH='',sheetFn=null;
+const $=id=>document.getElementById(id),app=$('app');window.dbg=()=>S;let S=null,ws,sel=[],lastBuzz=0,errMsg='',lastH='',sheetFn=null;
 // iOS can't vibrate: wake cue = soft chime (audio unlocked by any tap) + screen flash + vibrate where supported
 let AC=null;const sound=()=>localStorage.botcMute!=='1';
 function unlock(){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();AC.resume()}catch{}}
@@ -146,10 +147,13 @@ function render(){
   const r=S.role,night=S.phase==='night';
   if(night)cls='awake';
   h+=`<div class=top><span class=seat>${S.me.seat+1}</span><span class=phase>${night?'夜 晚':S.phase==='day'?(S.stage==='nominate'?'提 名':'发 言'):S.phase==='handout'?'发 身 份':'终 局'}</span><span class=mut>${esc(S.me.name)}</span></div>`;
+  if(!night&&S.pubLog.length&&S.phase!=='handout'&&S.phase!=='over')h+=`<div class=news>${esc(S.pubLog[S.pubLog.length-1])}</div>`;
   if(night)h+=`<div class=wake><h2>你被唤醒了</h2><div class=mut>${S.prompt?'请做出选择':'请查看你的信息'}</div></div>`;
   if(S.phase==='handout'&&localStorage.botcSeen===roleKey())h+=`<div class=hero style="padding-top:6vh"><div class=drop></div><h2>等待其他玩家查看身份</h2><p class=mut>所有人确认后,夜晚降临。</p></div>`;
-  if(S.phase==='over')h+=`<div class="win ${S.winner}"><h1>${S.winner==='good'?'善良阵营获胜':'邪恶阵营获胜'}</h1></div>`;
-  if(r)h+=`<div class=role onclick="this.classList.toggle('on')"><div class=in><div class=f>轻触查看身份</div><div class=b>${sig(r)}<div><div class=serif style="font-size:20px">${esc(r.zh)} <span class="t-${r.team}" style="font-size:13px">${esc(r.team)}</span></div><div class=mut style="font-size:12.5px;line-height:1.45">${esc(r.ability||'')}</div></div></div></div></div>`;
+  if(S.phase==='over'){const end=S.pubLog[S.pubLog.length-1]||'',m=end.match(/[!!](.*?)。?现在公布所有人的身份[::](.*)$/),who=m?m[2].replace(/。$/,'').split(/[;;]/).map(x=>x.split(/[,,]/)):[];
+   h+=`<div class="win ${S.winner}"><h1>${S.winner==='good'?'善良阵营获胜':'邪恶阵营获胜'}</h1>${m?`<p class=mut>${esc(m[1])}</p>`:''}</div>`;
+   if(who.length)h+=`<div class=card><h3>真相揭晓</h3>${who.map(([n,r],i)=>`<div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #1d1a1f;${i===S.me.seat?'color:var(--gold)':''}"><span>${esc(n)}</span><span class=serif>${esc(r||'')}</span></div>`).join('')}</div>`}
+  if(r&&S.phase!=='over')h+=`<div class=role onclick="this.classList.toggle('on')"><div class=in><div class=f>轻触查看身份</div><div class=b>${sig(r)}<div><div class=serif style="font-size:20px">${esc(r.zh)} <span class="t-${r.team}" style="font-size:13px">${esc(r.team)}</span></div><div class=mut style="font-size:12.5px;line-height:1.45">${esc(r.ability||'')}</div></div></div></div></div>`;
   if(!S.alive&&S.phase!=='over')h+=`<p class=mut style="text-align:center">☠ 你已死亡。仍可发言${S.ghostVote?',还剩一次幽灵票':',幽灵票已用'}。</p>`;
   if(S.prompt){const p=S.prompt;h+=`<div class=card><h3>${esc(p.title)}<span class=mut>选 ${p.count} 人 · ${sel.length}/${p.count}</span></h3><div class=grid>${p.options.map(i=>`<button class="tile ${sel.includes(i)?'sel':''} ${P(i).alive?'':'dead'}" onclick="pick(${i})"><span class=n>${i+1}</span><span class=nm>${esc(P(i).name)}</span></button>`).join('')}</div></div>
    <div class=sticky><button class=btn ${sel.length===p.count?'':'disabled'} onclick="send({t:'choose',seats:sel});sel=[]">确 认</button></div>`}
@@ -170,8 +174,8 @@ function render(){
  if(h!==lastH){const o=[...app.querySelectorAll('details')].map(d=>d.open);lastH=h;app.innerHTML=h;app.querySelectorAll('details').forEach((d,i)=>{if(o[i])d.open=true})}
  tick()}
 // vote countdown bar, updated without re-rendering
-function tick(){document.querySelectorAll('[data-end]').forEach(e=>e.textContent=Math.max(0,Math.ceil((e.dataset.end-Date.now())/1000)));const b=$('vbar');if(!b||!S||!S.vote)return;const left=Math.max(0,S.vote.endsAt-Date.now());b.style.width=Math.min(100,left/300)+'%'}
+function tick(){document.querySelectorAll('[data-end]').forEach(e=>e.textContent=Math.max(0,Math.ceil((e.dataset.end-Date.now())/1000)));const b=$('vbar');if(!b||!S||!S.vote)return;const e=S.vote.endsAt,left=Math.max(0,e-Date.now());if(tick.e!==e){tick.e=e;tick.full=left||1}b.style.width=100*left/tick.full+'%'}
 setInterval(tick,1000);
-window.join=()=>{const v=$('n').value.trim();if(!v){toast('请输入名字');return}localStorage.botcName=v;localStorage.botcLast=v;errMsg='';send({t:'join',name:v});render()};
+window.join=()=>{const v=$('n').value.trim();if(!v){toast('请输入名字');return}if(join.at>Date.now()-3000)return;join.at=Date.now();localStorage.botcName=v;localStorage.botcLast=v;errMsg='';send({t:'join',token:localStorage.botcToken,name:v});render()};
 render();
 </script></body></html>
