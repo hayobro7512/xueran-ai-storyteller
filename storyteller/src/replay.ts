@@ -1,5 +1,5 @@
 // Replay eval: ask our storyteller each decision a real storyteller made on camera, score the match.
-// Usage: node --env-file=../.env src/replay.ts [--models claude-sonnet-5-5,claude-opus-5-5] [--n 3] [--out run.json]
+// Usage: node --env-file=../.env src/replay.ts [--models claude-sonnet-5-5,claude-opus-5-5] [--n 3] [--out run.json] [--videos ID,ID]
 //   rerun cheaply: --reuse run.json (keeps the grader's answer key) --no-reasons (skips reason grading)
 // Each row of research/st-decisions.json becomes a DECISION in the same system prompt and pick-by-number
 // format ai.ts uses. The grimoire is the row's text, not a rebuilt engine Game: the videos don't show seats.
@@ -13,7 +13,7 @@ import { PRICES, SYSTEM } from './ai.ts';
 const { values: a } = parseArgs({ options: {
   file: { type: 'string', default: fileURLToPath(new URL('../../research/st-decisions.json', import.meta.url)) },
   models: { type: 'string', default: 'claude-sonnet-5-5' }, n: { type: 'string', default: '3' },
-  grader: { type: 'string', default: 'claude-sonnet-5-5' }, out: { type: 'string' }, only: { type: 'string' },
+  grader: { type: 'string', default: 'claude-sonnet-5-5' }, out: { type: 'string' }, only: { type: 'string' }, videos: { type: 'string' },
   reuse: { type: 'string' }, reasons: { type: 'boolean', default: true }, 'no-reasons': { type: 'boolean' },
 } });
 
@@ -23,7 +23,8 @@ const raw = JSON.parse(readFileSync(a.file!, 'utf8'));
 const sets: { source: Source; decisions: Row[] }[] = Array.isArray(raw) ? raw : raw.games ?? [raw];
 const rows = sets.flatMap((s) => s.decisions.map((r) => ({ ...r, src: s.source })))
   .filter((r) => Array.isArray(r.options) && r.options.length >= 2) // single-option / n/a rows decide nothing
-  .filter((r) => !a.only || a.only.split(',').includes(String(r.id)));
+  .filter((r) => !a.only || a.only.split(',').includes(String(r.id)))
+  .filter((r) => !a.videos || a.videos.split(',').includes(r.video ?? r.src.video ?? ''));
 
 const HOOK: Record<string, string> = { fortune_teller_red_herring: 'redHerring', drunk_identity: 'drunkRole', mayor_bounce: 'mayorBounce', new_demon_choice: 'starpass' };
 const client = new Anthropic({ timeout: 60_000, maxRetries: 2 });
