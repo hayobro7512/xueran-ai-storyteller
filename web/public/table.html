@@ -10,7 +10,7 @@ button{font:inherit;padding:12px 22px;border-radius:12px;border:0;background:#b3
 let S=null,ws,lastSlot=null;
 function connect(){ws=new WebSocket('ws://'+location.host+'/ws-table');ws.onmessage=e=>{S=JSON.parse(e.data);cue();render()};ws.onclose=()=>setTimeout(connect,1000)}connect();
 const send=o=>ws.send(JSON.stringify(o));
-function say(t){if(document.getElementById('tts').checked&&window.speechSynthesis){const u=new SpeechSynthesisUtterance(t);u.lang='zh-CN';speechSynthesis.speak(u)}}
+function say(t){if(!document.getElementById('tts').checked)return;fetch('/tts?t='+encodeURIComponent(t)).then(r=>r.status===200?r.blob():null).then(b=>{if(b){new Audio(URL.createObjectURL(b)).play()}else if(window.speechSynthesis){const u=new SpeechSynthesisUtterance(t);u.lang='zh-CN';speechSynthesis.speak(u)}}).catch(()=>{})}
 function cue(){const k=S.slot?S.slot.i:null;if(k!==lastSlot){if(k===1)say('天黑请闭眼。');else if(k)say('下一位,请查看手机。');else if(lastSlot)say('天亮了,请睁眼。');lastSlot=k}}
 const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 function render(){const s=S;let h='';

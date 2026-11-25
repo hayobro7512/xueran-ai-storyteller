@@ -4,6 +4,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import { WebSocketServer, WebSocket } from 'ws';
+import { tts } from './tts.ts';
 import QRCode from 'qrcode';
 import { Game, RuleError, ROLES, FIRST_NIGHT, OTHER_NIGHT, type Agents, type ChoiceRequest, type GameEvent, type Storyteller } from '../engine/src/index.ts';
 import { ruleStoryteller } from '../storyteller/src/policy.ts';
@@ -329,6 +330,7 @@ const pub = new URL('./public/', import.meta.url);
 const server = http.createServer(async (req, res) => {
   const u = (req.url ?? '/').split('?')[0];
   if (u === '/qr.svg') { res.setHeader('content-type', 'image/svg+xml'); return res.end(await QRCode.toString(joinUrl(), { type: 'svg', margin: 1 })); }
+  if (u === '/tts') { const t = new URL(req.url!, 'http://x').searchParams.get('t')?.slice(0, 300); const b = t ? await tts(t) : null; if (!b) { res.statusCode = 204; return res.end(); } res.setHeader('content-type', 'audio/mpeg'); return res.end(b); }
   const file = u === '/' ? 'index.html' : u === '/table' ? 'table.html' : null;
   if (!file) { res.statusCode = 404; return res.end(); }
   res.setHeader('content-type', 'text/html; charset=utf-8');
