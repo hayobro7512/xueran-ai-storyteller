@@ -4,7 +4,21 @@
 import { ROLES, roleIds, type Game, type Info, type InfoRequest, type Player, type Storyteller } from '../../engine/src/index.ts';
 
 export type Help = 'good' | 'evil' | 'none';
-export interface Balance { edge: number; help: Help; why: string }
+export interface Balance { edge: number; push: number; help: Help; why: string }
+
+// Defaults from dwarkeshsp/clocktower state.POLICY (MIT). The balance meter shifts them:
+// push > 0 means good is ahead, so choices lean evil; push < 0 leans good.
+export const POLICY = {
+  poisonedFalse: 0.8, // impaired player's info is false (else true)
+  falseVouchEvil: 0.7, // a lying Washerwoman's pair includes an evil player
+  misregister: 0.5, // healthy info uses a Recluse/Spy misregistration when one is available
+  recluseSlain: 0.2, // the Slayer's shot kills the Recluse
+  spyVirgin: 0.2, // the Spy registers as Townsfolk to the Virgin (and dies)
+  mayorBounce: 0.5, // someone else dies instead of the Mayor
+  drunkInfoWeight: 3, // the Drunk thinks they are an info role, 3x as likely as another role
+  shift: 0.3, // how far a full push (+-1) moves each weight
+};
+const w = (base: number, push: number) => Math.max(0.02, Math.min(0.98, base + POLICY.shift * push));
 
 const INFO = ['washerwoman', 'librarian', 'investigator', 'chef', 'empath', 'fortuneteller', 'undertaker', 'ravenkeeper'];
 const evilP = (p: Player) => p.alignment === 'evil';
@@ -32,7 +46,8 @@ function balanceOf(g: Game): Balance {
   // taper: after day 3, evil only gets help if clearly behind
   const evilBar = g.s.day <= 3 ? 0.25 : 0.5;
   const help: Help = edge > evilBar ? 'evil' : edge < -0.1 ? 'good' : 'none';
-  return { edge: +edge.toFixed(2), help, why: `evil share ${(start * 100).toFixed(0)}%->${(now * 100).toFixed(0)}%, info alive ${(infoAlive + 0.5).toFixed(2)}, demon vote heat ${heat.toFixed(2)}, day ${g.s.day}` };
+  const push = edge > 0 && g.s.day > 3 ? edge / 2 : edge; // taper help to evil
+  return { edge: +edge.toFixed(2), push: +push.toFixed(2), help, why: `evil share ${(start * 100).toFixed(0)}%->${(now * 100).toFixed(0)}%, info alive ${(infoAlive + 0.5).toFixed(2)}, demon vote heat ${heat.toFixed(2)}, day ${g.s.day}` };
 }
 
 // ---------- info helpers ----------
@@ -66,7 +81,7 @@ export function harmfulLie(g: Game, req: InfoRequest): Info {
   const two = (a: Player, pool: Player[]) => [a.seat, g.pick(pool.filter((p) => p.seat !== a.seat)).seat].sort((x, y) => x - y);
   const bluff = g.s.bluffs.find((b) => ROLES[b].team === 'townsfolk') ?? g.pick(roleIds('townsfolk'));
   switch (req.role) {
-    case 'washerwoman': return { players: two(g.pick(evil), others), role: bluff }; // vouch for an evil player
+    case 'washerwoman': return { players: two(g.pick(g.random() < POLICY.falseVouchEvil ? evil : others), others), role: bluff }; // usually vouch for an evil player
     case 'librarian': return { players: two(g.pick(good.length ? good : others), others), role: g.pick(['saint', 'recluse', 'butler']) };
     case 'investigator': return { players: two(g.pick(good.length ? good : others), good.length > 1 ? good : others), role: g.pick(roleIds('minion')) }; // frame good
     case 'chef': case 'empath': {
@@ -89,12 +104,11 @@ export function harmfulLie(g: Game, req: InfoRequest): Info {
 export interface Decision { hook: string; seat?: number; answer: unknown; reason: string; by: 'rules' | 'llm' }
 
 export function ruleStoryteller(decisions: Decision[] = [], force?: Help): Storyteller {
-  const balance = (g: Game): Balance => (force ? { edge: 0, help: force, why: 'forced' } : balanceOf(g));
+  const balance = (g: Game): Balance => (force ? { edge: 0, push: { good: -1, none: 0, evil: 1 }[force], help: force, why: 'forced' } : balanceOf(g));
   const note = (d: Omit<Decision, 'by'>) => decisions.push({ ...d, by: 'rules' });
   return {
     drunkRole: (g, seat, options) => {
-      const info = options.filter((r) => INFO.includes(r));
-      const r = g.pick(info.length ? info : options);
+      const r = g.pick(options.flatMap((x) => Array(INFO.includes(x) ? POLICY.drunkInfoWeight : 1).fill(x)));
       note({ hook: 'drunkRole', seat, answer: r, reason: 'info role: lies stay plausible' });
       return r;
     },
@@ -116,27 +130,29 @@ export function ruleStoryteller(decisions: Decision[] = [], force?: Help): Story
       const bal = balance(g);
       const truth = plainTruth(g, req) ?? req.truthful[0];
       let a: Info;
-      if (req.impaired) a = bal.help === 'good' || (bal.help === 'none' && g.random() < 0.35) ? truth : harmfulLie(g, req); // some truth so lies aren't a tell
-      else if (bal.help === 'evil') a = req.truthful.find((o) => !sameInfo(o, truth)) ?? truth; // use Recluse/Spy misregistration
-      else a = truth;
-      note({ hook: 'info', seat: req.seat, answer: a, reason: `${req.role}${req.impaired ? ' (impaired)' : ''}, help ${bal.help}` });
+      const mis = req.truthful.filter((o) => !sameInfo(o, truth));
+      if (req.impaired) a = g.random() < w(POLICY.poisonedFalse, bal.push) ? harmfulLie(g, req) : truth;
+      else a = mis.length && g.random() < w(POLICY.misregister, bal.push) ? g.pick(mis) : truth;
+      note({ hook: 'info', seat: req.seat, answer: a, reason: `${req.role}${req.impaired ? ' (impaired)' : ''}, push ${bal.push}` });
       return a;
     },
     registers: (g, q) => {
       // true = the Recluse dies to the Slayer (bad for good) / the Spy dies to the Virgin (good for good)
       const helpsGood = q.by === 'virgin';
       const bal = balance(g);
-      const r = bal.help === 'none' ? g.random() < 0.3 : (bal.help === 'good') === helpsGood;
-      note({ hook: 'registers', seat: q.seat, answer: r, reason: `${q.by} on ${g.s.players[q.seat].role}, help ${bal.help}` });
+      const r = g.random() < (helpsGood ? w(POLICY.spyVirgin, -bal.push) : w(POLICY.recluseSlain, bal.push));
+      note({ hook: 'registers', seat: q.seat, answer: r, reason: `${q.by} on ${g.s.players[q.seat].role}, push ${bal.push}` });
       return r;
     },
     mayorBounce: (g, mayor, options) => {
       const bal = balance(g);
       const P = g.s.players;
       let r: number | null = null;
-      if (bal.help === 'good') r = options.find((s) => ROLES[P[s].role].team === 'minion') ?? null;
-      else if (bal.help === 'evil') r = g.pick(options.filter((s) => !evilP(P[s]))) ?? null;
-      note({ hook: 'mayorBounce', seat: mayor, answer: r, reason: `help ${bal.help}` });
+      if (g.random() < POLICY.mayorBounce) {
+        const minion = options.find((s) => ROLES[P[s].role].team === 'minion');
+        r = bal.push < -0.1 && minion !== undefined ? minion : g.pick(options.filter((s) => !evilP(P[s]))) ?? null;
+      }
+      note({ hook: 'mayorBounce', seat: mayor, answer: r, reason: `push ${bal.push}` });
       return r;
     },
     starpass: (g, minions) => {
