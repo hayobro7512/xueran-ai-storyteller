@@ -83,7 +83,7 @@ body.pulse::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
 <div id="night"><div class="moon"></div>夜 幕 降 临<br><small style="letter-spacing:.2em;margin-top:14px">请闭眼 · 屏幕朝下</small></div>
 <div id="hand"></div><div id="sheet"></div><div id="toast"></div>
 <script>
-const $=id=>document.getElementById(id),app=$('app');window.dbg=()=>S;let S=null,ws,sel=[],lastBuzz=0,errMsg='',lastH='',sheetFn=null;
+const $=id=>document.getElementById(id),app=$('app');window.dbg=()=>S;let S=null,ws,sel=[],selR=[],lastBuzz=0,errMsg='',lastH='',sheetFn=null;
 // iOS can't vibrate: wake cue = soft chime (audio unlocked by any tap) + screen flash + vibrate where supported
 let AC=null;const sound=()=>localStorage.botcMute!=='1';
 function unlock(){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();AC.resume()}catch{}}
@@ -115,8 +115,11 @@ function ask(title,ok,fn){sheetFn=fn;$('sheet').innerHTML=`<div><h3>${title}</h3
 function closeSheet(){$('sheet').classList.remove('show');sheetFn=null}
 $('sheet').onclick=e=>{if(e.target.id==='sheet')closeSheet()};
 window.pick=i=>{const k=S.prompt.count;sel=sel.includes(i)?sel.filter(x=>x!==i):[...sel,i].slice(-k);render()};
+window.pickR=id=>{const k=S.prompt.roleCount||1;selR=selR.includes(id)?selR.filter(x=>x!==id):[...selR,id].slice(-k);render()};
+window.askArt=()=>{const q=$('askq').value.trim();if(!q)return toast('请先写下问题');ask(`向说书人提问?<div class=mut style="margin-top:8px;font-family:var(--sans)">${esc(q)}</div>`,'提问',()=>send({t:'ask',text:q}))};
 window.nominate=s=>ask(`提名 ${nm(P(s))}?`,'提名',()=>send({t:'nominate',of:s}));
 window.slay=s=>ask(`射击 ${nm(P(s))}?<div class=mut style="margin-top:6px">猎手能力整局只能用一次</div>`,'射击',()=>send({t:'slay',target:s}));
+const grim=x=>x.grim?`<div>${x.grim.map(g=>`<div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #2a2418;${g.alive===false?'opacity:.5':''}"><span class=n style="width:26px">${g.seat+1}</span><span style="flex:1">${esc(g.name)}</span><span class="serif t-${g.team}">${esc(g.role)}</span>${g.poisoned?'<span title=中毒>☠</span>':''}${g.drunk?'<span title=醉酒>🍷</span>':''}</div>`).join('')}</div>`:`<pre>${esc(x.text)}</pre>`;
 const sig=r=>`<div class="sig t-${r.team}">${esc(r.zh[0])}</div>`;
 const roleKey=()=>S.role?S.role.id+'|'+S.roster.join(','):'';
 // role handout: full-screen card, tap to flip, confirm. Shown once per role per game; never while asleep.
@@ -131,7 +134,7 @@ function handout(){const h=$('hand'),r=S&&S.role;
  h.className='show'}
 window.seen=()=>{localStorage.botcSeen=roleKey();send({t:'ready'});$('hand').className='';$('hand').innerHTML='';render()};
 function render(){
- if(S&&!S.prompt)sel=[];
+ if(S&&!S.prompt){sel=[];selR=[]}
  handout();
  let cls='',h='';
  if(!S||!S.me||(S.phase==='lobby'&&!localStorage.botcName&&!localStorage.botcToken)){
@@ -154,16 +157,20 @@ function render(){
    h+=`<div class="win ${S.winner}"><h1>${S.winner==='good'?'善良阵营获胜':'邪恶阵营获胜'}</h1>${m?`<p class=mut>${esc(m[1])}</p>`:''}</div>`;
    if(who.length)h+=`<div class=card><h3>真相揭晓</h3>${who.map(([n,r],i)=>`<div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #1d1a1f;${i===S.me.seat?'color:var(--gold)':''}"><span>${esc(n)}</span><span class=serif>${esc(r||'')}</span></div>`).join('')}</div>`}
   if(r&&S.phase!=='over')h+=`<div class=role onclick="this.classList.toggle('on')"><div class=in><div class=f>轻触查看身份</div><div class=b>${sig(r)}<div><div class=serif style="font-size:20px">${esc(r.zh)} <span class="t-${r.team}" style="font-size:13px">${esc(r.team)}</span></div><div class=mut style="font-size:12.5px;line-height:1.45">${esc(r.ability||'')}</div></div></div></div></div>`;
+  if(S.mad&&S.phase!=='over')h+=`<div class=card style="border-color:var(--blood);background:linear-gradient(180deg,#2a0f13,#141217);text-align:center"><details><summary style="color:var(--blood2);font-family:var(--serif);letter-spacing:.2em">说书人给你一条私密提示(轻触查看)</summary><div class=serif style="font-size:22px;margin:12px 0 6px">你必须让大家相信你是「${esc(S.mad.role)}」</div><div class=mut>${S.mad.why?esc(S.mad.why)+' 的效果。':''}说书人在听;若你没有表现出疯狂,你可能会被处决。</div></details></div>`;
+  if(S.canAsk&&S.phase==='day')h+=`<div class=card><h3>艺术家提问<span class=mut>整局一次</span></h3><p class=mut style="margin:0 0 10px">问说书人一个是非题,只有你会收到答案。</p><input id=askq maxlength=80 placeholder="例如:3号是恶魔吗?" style="text-align:left"><button class=btn style="margin-top:10px" onclick="askArt()">提 问</button></div>`;
   if(!S.alive&&S.phase!=='over')h+=`<p class=mut style="text-align:center">☠ 你已死亡。仍可发言${S.ghostVote?',还剩一次幽灵票':',幽灵票已用'}。</p>`;
-  if(S.prompt){const p=S.prompt;h+=`<div class=card><h3>${esc(p.title)}<span class=mut>选 ${p.count} 人 · ${sel.length}/${p.count}</span></h3><div class=grid>${p.options.map(i=>`<button class="tile ${sel.includes(i)?'sel':''} ${P(i).alive?'':'dead'}" onclick="pick(${i})"><span class=n>${i+1}</span><span class=nm>${esc(P(i).name)}</span></button>`).join('')}</div></div>
-   <div class=sticky><button class=btn ${sel.length===p.count?'':'disabled'} onclick="send({t:'choose',seats:sel});sel=[]">确 认</button></div>`}
+  if(S.prompt){const p=S.prompt,rc=p.roleCount||0,ok=sel.length===p.count&&selR.length===rc;
+   if(p.count)h+=`<div class=card><h3>${esc(p.title)}<span class=mut>选 ${p.count} 人 · ${sel.length}/${p.count}</span></h3><div class=grid>${p.options.map(i=>`<button class="tile ${sel.includes(i)?'sel':''} ${P(i).alive?'':'dead'}" onclick="pick(${i})"><span class=n>${i+1}</span><span class=nm>${esc(P(i).name)}</span></button>`).join('')}</div></div>`;
+   if(rc&&p.roles){const teams=[...new Set(p.roles.map(r=>r.team))];h+=`<div class=card><h3>${p.count?'再选一个角色':esc(p.title)}<span class=mut>${selR.length}/${rc}</span></h3>${teams.map(t=>`<div class="mut t-${t}" style="margin:10px 0 6px;font-size:13px;letter-spacing:.2em">${esc(t)}</div><div class=grid>${p.roles.filter(r=>r.team===t).map(r=>`<button class="tile ${selR.includes(r.id)?'sel':''}" onclick="pickR('${esc(r.id)}')"><span class="sig t-${r.team}" style="width:28px;height:28px;font-size:14px;border-width:1px">${esc(r.zh[0])}</span><span class=nm>${esc(r.zh)}</span></button>`).join('')}</div>`).join('')}</div>`}
+   h+=`<div class=sticky><div style="display:flex;gap:10px">${p.optional?`<button class=ghost style="flex:1" onclick="send({t:'choose',seats:[],roles:[]});sel=[];selR=[]">不使用</button>`:''}<button class=btn style="flex:2" ${ok?'':'disabled'} onclick="send({t:'choose',seats:sel,roles:selR});sel=[];selR=[]">确 认</button></div></div>`}
   if(S.phase==='day'&&S.speaking&&!S.vote){const k=S.speaking;h+=k.mine?`<div class="card info" style="text-align:center"><h3 style="justify-content:center">轮到你发言</h3><div class=ring data-end="${k.endsAt}"></div><p class=mut>说完后点下面的按钮,交给下一位</p><button class=btn onclick="send({t:'done'})">发 言 完 毕</button></div>`
    :`<div class=card style="text-align:center"><div class=mut>轮流发言</div><div class=serif style="font-size:24px;margin:6px 0">${nm(P(k.seat))}</div><div class=mut><span data-end="${k.endsAt}"></span> 秒</div></div>`}
   else if(S.phase==='day'&&S.stage==='nominate'&&!S.vote&&!S.canNominate)h+=`<div class=card style="text-align:center"><div class=mut>提名阶段 · 说书人会在讨论结束后宣布入夜</div></div>`;
   if(S.vote){const v=S.vote;h+=`<div class=card style="border-color:#5a1a1f"><h3>投票处决<span class=mut>${nm(P(v.by))} 提名</span></h3><div class=ring style="font-size:44px">${v.of+1}号</div><div style="text-align:center" class=serif>${esc(P(v.of).name)}</div><div class=bar><i id=vbar></i></div>
    ${v.canVote?`<div class=vote2><button class="up ${v.mine===true?'sel':''}" onclick="send({t:'hand',up:true})">✋ 举手</button><button class="dn ${v.mine===false?'sel':''}" onclick="send({t:'hand',up:false})">不投</button></div>${!S.alive?'<p class=mut style="text-align:center;margin:10px 0 0">举手将用掉你的幽灵票</p>':''}`:'<p class=mut style="text-align:center">你没有投票权</p>'}</div>`}
   if(S.infos&&S.infos.length&&(S.awake||!night)){const xs=S.infos.slice().reverse();
-   h+=`<div class="card info"><h3>${night?'说书人告诉你':'你得到的信息'}<span class=mut>${xs.length>1?'最新':''}</span></h3><pre>${esc(xs[0].text)}</pre>${xs.length>1?`<details style="margin-top:12px"><summary>更早的信息(${xs.length-1})</summary>${xs.slice(1).map(x=>`<pre class=mut style="margin-top:10px">${esc(x.text)}</pre>`).join('')}</details>`:''}</div>`}
+   h+=`<div class="card info"><h3>${night?'说书人告诉你':'你得到的信息'}<span class=mut>${xs.length>1?'最新':''}</span></h3>${grim(xs[0])}${xs.length>1?`<details style="margin-top:12px"><summary>更早的信息(${xs.length-1})</summary>${xs.slice(1).map(x=>`<pre class=mut style="margin-top:10px">${esc(x.text)}</pre>`).join('')}</details>`:''}</div>`}
   if(S.phase==='day'&&!S.vote){
    if(S.canNominate)h+=`<div class=card><h3>提名<span class=mut>每天一次</span></h3><div class=grid>${S.players.filter(p=>!S.nominees.includes(p.seat)).map(p=>`<button class="tile ${p.alive?'':'dead'}" onclick="nominate(${p.seat})"><span class=n>${p.seat+1}</span><span class=nm>${esc(p.name)}</span></button>`).join('')}</div></div>`;
    if(S.canSlay)h+=`<div class=card><h3>猎手射击<span class=mut>整局一次</span></h3><div class=grid>${S.players.filter(p=>p.alive).map(p=>`<button class=tile onclick="slay(${p.seat})"><span class=n>${p.seat+1}</span><span class=nm>${esc(p.name)}</span></button>`).join('')}</div></div>`}
@@ -171,7 +178,7 @@ function render(){
   if(S.pubLog.length)h+=`<div class=card><details ${S.phase==='over'?'open':''}><summary>公开记录</summary><div class=log>${S.pubLog.slice(-20).reverse().map(l=>`<div>${esc(l)}</div>`).join('')}</div></details></div>`;
  }
  document.body.className=cls;
- if(h!==lastH){const o=[...app.querySelectorAll('details')].map(d=>d.open);lastH=h;app.innerHTML=h;app.querySelectorAll('details').forEach((d,i)=>{if(o[i])d.open=true})}
+ if(h!==lastH){const o=[...app.querySelectorAll('details')].map(d=>d.open),q=$('askq'),qv=q&&q.value,qf=q&&document.activeElement===q;lastH=h;app.innerHTML=h;const q2=$('askq');if(q2&&qv){q2.value=qv}if(q2&&qf)q2.focus();app.querySelectorAll('details').forEach((d,i)=>{if(o[i])d.open=true})}
  tick()}
 // vote countdown bar, updated without re-rendering
 function tick(){document.querySelectorAll('[data-end]').forEach(e=>e.textContent=Math.max(0,Math.ceil((e.dataset.end-Date.now())/1000)));const b=$('vbar');if(!b||!S||!S.vote)return;const e=S.vote.endsAt,left=Math.max(0,e-Date.now());if(tick.e!==e){tick.e=e;tick.full=left||1}b.style.width=100*left/tick.full+'%'}
