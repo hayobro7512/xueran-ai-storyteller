@@ -1,0 +1,295 @@
+// Phone web app for the BotC engine: one Node process = lobby + game host + static pages.
+// Phones open /, the speaker's laptop opens /table. State lives in memory (one table per process).
+import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import { WebSocketServer, WebSocket } from 'ws';
+import QRCode from 'qrcode';
+import { Game, RuleError, ROLES, FIRST_NIGHT, OTHER_NIGHT, randomStoryteller, type Agents, type ChoiceRequest, type GameEvent, type Storyteller } from '../engine/src/index.ts';
+
+const TEAM_ZH: Record<string, string> = { townsfolk: '镇民', outsider: '外来者', minion: '爪牙', demon: '恶魔' };
+const ABILITY_ZH: Record<string, string> = {
+  washerwoman: '首夜得知:两名玩家中有一人是某个特定的镇民。', librarian: '首夜得知:两名玩家中有一人是某个特定的外来者(或场上没有外来者)。',
+  investigator: '首夜得知:两名玩家中有一人是某个特定的爪牙。', chef: '首夜得知:有多少对邪恶玩家相邻。', empath: '每晚得知:你存活的两位邻座中有几位是邪恶的。',
+  fortuneteller: '每晚选两名玩家:得知其中是否有恶魔。有一名善良玩家会被你误判为恶魔。', undertaker: '每晚(首夜除外)得知今天被处决的玩家的身份。',
+  monk: '每晚(首夜除外)选一名其他玩家:今晚恶魔伤害不了他。', ravenkeeper: '若你在夜晚死亡,你会被唤醒,选一名玩家得知其身份。',
+  virgin: '第一次被提名时,若提名者是镇民,提名者立即被处决。', slayer: '每局一次,白天公开选一名玩家:若他是恶魔,他死亡。', soldier: '恶魔伤害不了你。',
+  mayor: '若只剩 3 名玩家存活且当天无人被处决,你的阵营获胜。若你在夜晚被攻击,可能有别人替你死。', butler: '每晚选一名其他玩家(主人):次日你只有在他投票时才能投票。',
+  drunk: '你不知道自己是酒鬼。你以为自己是某个镇民,但你并没有能力。', recluse: '你可能被当作邪恶阵营/爪牙/恶魔,即使死亡。', saint: '若你被处决,你的阵营失败。',
+  poisoner: '每晚选一名玩家:他今晚和明天白天中毒。', spy: '每晚查看魔典。你可能被当作善良阵营的镇民或外来者。', scarletwoman: '若场上至少 5 人存活且恶魔死亡,你变成恶魔。',
+  baron: '场上额外增加 2 名外来者。', imp: '每晚(首夜除外)选一名玩家:他死亡。若你选自己,一名爪牙变成小恶魔。',
+};
+const KIND_ZH: Record<string, string> = { poisoner: '选择要下毒的玩家', monk: '选择要保护的玩家', imp: '选择今晚要杀的玩家', fortuneteller: '选择两名玩家占卜', butler: '选择你的主人', ravenkeeper: '选择一名玩家查看身份' };
+
+const SLOT_MS = Number(process.env.SLOT_MS ?? 15000); // every night slot lasts at least this long, in play or not
+const CHOOSE_MS = Number(process.env.CHOOSE_MS ?? 90000);
+const VOTE_MS = Number(process.env.VOTE_MS ?? 30000);
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+interface Member { token: string; name: string; ws: Set<WebSocket> }
+const members: Member[] = [];
+const tables = new Set<WebSocket>();
+let g: Game | null = null;
+let phase: 'lobby' | 'night' | 'day' | 'over' = 'lobby';
+const infos: { day: number; text: string }[][] = []; // delivered private info per seat
+let pubLog: string[] = [];
+let slot: { i: number; total: number } | null = null;
+let awake = new Set<number>(); // seats whose phone is "woken"
+let buzz = new Map<number, number>(); // seat -> counter, phones vibrate when it changes
+let prompt = new Map<number, { type: 'choose'; req: ChoiceRequest }>();
+let vote: { by: number; of: number; hands: Map<number, boolean>; eligible: number[]; endsAt: number } | null = null;
+let lastVote: { of: number; count: number; voters: number[] } | null = null;
+const toasts = new Map<number, string>();
+let makeStoryteller: () => Storyteller = randomStoryteller;
+export const setStoryteller = (f: () => Storyteller) => { makeStoryteller = f; };
+
+// ---------- engine glue: night choices wait for phones ----------
+let pending: { req: ChoiceRequest; resolve: (x: number[]) => void } | null = null;
+let nightDone = true;
+let idleWaiters: (() => void)[] = [];
+const signal = () => { const w = idleWaiters; idleWaiters = []; w.forEach((f) => f()); };
+const waitIdle = () => (pending || nightDone ? Promise.resolve() : new Promise<void>((r) => idleWaiters.push(r)));
+const agents: Agents = {
+  choose: (_g, req) => new Promise((resolve) => { pending = { req, resolve }; signal(); }),
+};
+
+const seatName = (s: number) => `${s + 1}号 ${g!.s.players[s].name}`;
+const names = (xs: number[]) => xs.map(seatName).join('、');
+const zh = (r: string) => ROLES[r].zh;
+
+function infoText(e: GameEvent): string {
+  const x = e as any;
+  if (e.type === 'evilInfo') return x.demon !== undefined
+    ? `你是爪牙。恶魔是 ${seatName(x.demon)}。${x.minions.length > 1 ? `你的爪牙同伴:${names(x.minions.filter((m: number) => m !== (e.vis as number[])[0]))}。` : ''}`
+    : `你是恶魔。你的爪牙:${names(x.minions)}。三个可以假扮的善良身份:${x.bluffs.map(zh).join('、')}。`;
+  if (e.type === 'grimoire') return '魔典:\n' + x.players.map((p: any) => `${p.seat + 1}号 ${p.name}:${zh(p.role)}${p.alive ? '' : '(死亡)'}`).join('\n');
+  if (e.type === 'becomes') return `你现在是 ${zh(x.role)}。`;
+  const i = x.info;
+  if ('players' in i) return i.role === null ? '场上没有这类角色。' : `${names(i.players)} 中有一人是 ${zh(i.role)}。`;
+  if ('count' in i) return x.role === 'chef' ? `场上有 ${i.count} 对相邻的邪恶玩家。` : `你的邻座中有 ${i.count} 位邪恶玩家。`;
+  if ('yes' in i) return `${names(x.targets)}:${i.yes ? '其中有恶魔!' : '都不是恶魔。'}`;
+  return `${seatName(x.targets[0])} 的身份是 ${zh(i.role)}。`;
+}
+
+function publicLine(e: GameEvent): string | null {
+  const x = e as any;
+  switch (e.type) {
+    case 'dawn': return x.deaths.length ? `天亮了。昨晚死亡:${names(x.deaths)}。` : '天亮了。昨晚平安无事。';
+    case 'nomination': return `${seatName(x.by)} 提名了 ${seatName(x.of)}。`;
+    case 'virgin': return `${seatName(x.of)} 是贞洁者!${seatName(x.by)} 被立即处决。`;
+    case 'vote': return `对 ${seatName(x.of)} 的投票:${x.count} 票(${x.voters.length ? names(x.voters) : '无人'})。`;
+    case 'execution': return `${seatName(x.seat)} 被处决。`;
+    case 'slayClaim': return `${seatName(x.by)} 宣布射击 ${seatName(x.target)}。`;
+    case 'slayResult': return x.died ? `${seatName(x.target)} 倒下了!` : '什么也没发生。';
+    case 'dayEnd': return x.executed === null ? '今天无人被处决。' : null;
+    case 'gameOver': return `游戏结束:${x.winner === 'good' ? '善良阵营' : '邪恶阵营'}获胜(${x.reason})。身份:${x.roles.map((r: string, i: number) => `${i + 1}号${zh(r)}`).join(' ')}`;
+  }
+  return null;
+}
+
+let flushed = 0;
+function flushPublic() {
+  if (!g) return;
+  for (; flushed < g.s.log.length; flushed++) { const l = g.s.log[flushed].vis === 'public' ? publicLine(g.s.log[flushed]) : null; if (l) pubLog.push(l); }
+}
+
+const stepOf = (e: GameEvent): string | null => {
+  const x = e as any;
+  if (e.type === 'evilInfo') return x.demon !== undefined ? 'minioninfo' : 'demoninfo';
+  if (e.type === 'info') return x.role;
+  if (e.type === 'grimoire') return 'spy';
+  return null;
+};
+const delivered = new Set<number>();
+function deliver(step: string | null): number[] {
+  const seats: number[] = [];
+  for (const e of g!.s.log) {
+    if (delivered.has(e.seq) || !Array.isArray(e.vis)) continue;
+    if (step === null ? e.type !== 'becomes' : stepOf(e) !== step) continue;
+    delivered.add(e.seq);
+    for (const s of e.vis) { infos[s].push({ day: g!.s.day, text: infoText(e) }); seats.push(s); }
+  }
+  return seats;
+}
+const wake = (seats: number[]) => { for (const s of seats) { awake.add(s); buzz.set(s, (buzz.get(s) ?? 0) + 1); } };
+
+async function runNight() {
+  const G = g!;
+  const script = G.s.day === 0 ? FIRST_NIGHT : OTHER_NIGHT;
+  phase = 'night'; nightDone = false; pending = null; awake = new Set(); prompt = new Map(); vote = null;
+  G.night().then(() => { nightDone = true; signal(); }, (err) => { console.error('night error', err); nightDone = true; signal(); });
+  for (let i = 0; i < script.length; i++) {
+    const step = script[i];
+    slot = { i: i + 1, total: script.length };
+    await waitIdle();
+    const started = Date.now();
+    if (pending && pending.req.kind === step) {
+      const p = pending;
+      wake([p.req.seat]);
+      prompt.set(p.req.seat, { type: 'choose', req: p.req });
+      broadcast();
+      const engineRes = p.resolve;
+      const picked = await new Promise<number[]>((res) => {
+        const t = setTimeout(() => res(G.shuffle(p.req.options.filter((o) => G.s.players[o].alive)).slice(0, p.req.count)), CHOOSE_MS);
+        p.resolve = (x) => { clearTimeout(t); res(x); };
+      });
+      pending = null; prompt.delete(p.req.seat);
+      engineRes(picked);
+      await waitIdle();
+    }
+    wake(deliver(step));
+    broadcast();
+    await sleep(Math.max(0, SLOT_MS - (Date.now() - started)));
+    awake = new Set();
+    broadcast();
+  }
+  await waitIdle();
+  while (pending) { const p = pending; pending = null; p.resolve(G.shuffle(p.req.options).slice(0, p.req.count)); await waitIdle(); }
+  wake(deliver(null));
+  slot = null; awake = new Set(); // phones keep showing new info via history
+  flushPublic();
+  phase = G.s.winner ? 'over' : 'day';
+  broadcast();
+}
+// ---------- day ----------
+async function startVote() {
+  const G = g!;
+  if (!G.s.open) return;
+  const eligible = G.s.players.filter((p) => p.alive || p.ghostVote).map((p) => p.seat);
+  vote = { by: G.s.open.by, of: G.s.open.of, hands: new Map(), eligible, endsAt: Date.now() + VOTE_MS };
+  const v = vote;
+  broadcast();
+  await new Promise<void>((res) => { const t = setInterval(() => { if (v.hands.size >= v.eligible.length || Date.now() >= v.endsAt) { clearInterval(t); res(); } }, 300); });
+  let voters = eligible.filter((s) => v.hands.get(s));
+  const b = G.s.players.find((p) => p.role === 'butler');
+  if (b && G.s.master !== null && voters.includes(b.seat) && !voters.includes(G.s.master)) voters = voters.filter((s) => s !== b.seat);
+  G.vote(voters);
+  lastVote = { of: v.of, count: voters.length, voters };
+  vote = null;
+  flushPublic(); broadcast();
+}
+
+async function act(fn: () => Promise<void>, seat?: number) {
+  try { await fn(); } catch (e) {
+    if (e instanceof RuleError && seat !== undefined) toasts.set(seat, e.message); else console.error(e);
+  }
+  flushPublic();
+  if (g?.s.winner) phase = 'over';
+  broadcast();
+}
+
+// ---------- messages ----------
+function onPhone(m: Member, msg: any) {
+  const G = g;
+  const mySeat = members.indexOf(m);
+  if (!G) return;
+  if (msg.t === 'choose' && pending && pending.req.seat === mySeat) {
+    const { req } = pending;
+    const xs: number[] = msg.seats;
+    if (!Array.isArray(xs) || xs.length !== req.count || new Set(xs).size !== xs.length || !xs.every((x) => req.options.includes(x))) { toasts.set(mySeat, '选择不合法'); return broadcast(); }
+    const p = pending; pending = null; p.resolve(xs);
+  } else if (msg.t === 'nominate' && phase === 'day' && !vote) {
+    act(async () => { await G.nominate(mySeat, msg.of); if (G.s.open) startVote().catch(console.error); }, mySeat);
+  } else if (msg.t === 'hand' && vote && vote.eligible.includes(mySeat)) {
+    vote.hands.set(mySeat, !!msg.up); broadcast();
+  } else if (msg.t === 'slay' && phase === 'day' && !vote) {
+    act(() => G.slay(mySeat, msg.target), mySeat);
+  }
+}
+
+function onTable(msg: any) {
+  if (msg.t === 'start' && phase === 'lobby' && members.length >= 5) {
+    Game.create({ names: members.map((x) => x.name), seed: (Date.now() & 0x7fffffff) }, makeStoryteller(), agents).then((game) => {
+      g = game; pubLog = []; flushed = 0; delivered.clear(); infos.length = 0;
+      members.forEach(() => infos.push([]));
+      runNight().catch(console.error);
+    }, (e) => console.error(e));
+  } else if (msg.t === 'endDay' && phase === 'day' && g && !vote) {
+    act(async () => { await g!.endDay(); flushPublic(); if (!g!.s.winner) { phase = 'night'; broadcast(); runNight().catch(console.error); } });
+  } else if (msg.t === 'reset') {
+    g = null; phase = 'lobby'; members.length = 0; pubLog = []; slot = null; vote = null; pending = null; nightDone = true; signal(); broadcast();
+  }
+}
+
+function snapPhone(m: Member) {
+  const seat = members.indexOf(m);
+  const base: any = { t: 'state', phase, me: { name: m.name, seat }, roster: members.map((x) => x.name), pubLog };
+  if (!g) return base;
+  const P = g.s.players, me = P[seat];
+  const isAwake = awake.has(seat);
+  const pr = prompt.get(seat);
+  Object.assign(base, {
+    role: { id: me.shownRole, zh: zh(me.shownRole), team: TEAM_ZH[ROLES[me.shownRole].team], ability: ABILITY_ZH[me.shownRole] },
+    alive: me.alive, ghostVote: me.ghostVote,
+    players: P.map((p) => ({ seat: p.seat, name: p.name, alive: p.alive })),
+    awake: isAwake, buzz: buzz.get(seat) ?? 0, infos: infos[seat],
+    prompt: pr ? { kind: pr.req.kind, title: KIND_ZH[pr.req.kind], count: pr.req.count, options: pr.req.options } : null,
+    vote: vote ? { by: vote.by, of: vote.of, canVote: vote.eligible.includes(seat), mine: vote.hands.get(seat) ?? null, endsAt: vote.endsAt } : null,
+    canNominate: phase === 'day' && me.alive && !vote && !g.s.nominators.includes(seat) && !g.s.dayOver,
+    nominees: g.s.nominees,
+    canSlay: phase === 'day' && me.alive && !vote && g.ability(me) === 'slayer' && !g.s.shotUsed.includes(seat),
+    toast: toasts.get(seat) ?? null,
+    winner: g.s.winner,
+  });
+  toasts.delete(seat);
+  return base;
+}
+function snapTable() {
+  return { t: 'state', phase, roster: members.map((x) => x.name), pubLog, slot, day: g?.s.day ?? 0,
+    alive: g ? g.s.players.map((p) => ({ name: p.name, seat: p.seat, alive: p.alive })) : [],
+    vote: vote ? { by: seatNameSafe(vote.by), of: seatNameSafe(vote.of), done: vote.hands.size, total: vote.eligible.length } : null,
+    lastVote: lastVote && g ? { of: seatNameSafe(lastVote.of), count: lastVote.count } : null, url: joinUrl() };
+}
+const seatNameSafe = (s: number) => (g ? seatName(s) : '');
+
+function broadcast() {
+  for (const m of members) for (const w of m.ws) if (w.readyState === 1) w.send(JSON.stringify(snapPhone(m)));
+  const t = JSON.stringify(snapTable());
+  for (const w of tables) if (w.readyState === 1) w.send(t);
+}
+
+// ---------- http ----------
+const PORT = Number(process.env.PORT ?? 3000);
+const lanIp = () => Object.values(os.networkInterfaces()).flat().find((i) => i && i.family === 'IPv4' && !i.internal)?.address ?? 'localhost';
+const joinUrl = () => `http://${process.env.HOST_IP ?? lanIp()}:${PORT}/`;
+const pub = new URL('./public/', import.meta.url);
+const server = http.createServer(async (req, res) => {
+  const u = (req.url ?? '/').split('?')[0];
+  if (u === '/qr.svg') { res.setHeader('content-type', 'image/svg+xml'); return res.end(await QRCode.toString(joinUrl(), { type: 'svg', margin: 1 })); }
+  const file = u === '/' ? 'index.html' : u === '/table' ? 'table.html' : null;
+  if (!file) { res.statusCode = 404; return res.end(); }
+  res.setHeader('content-type', 'text/html; charset=utf-8');
+  res.end(fs.readFileSync(new URL(file, pub)));
+});
+const wss = new WebSocketServer({ server });
+wss.on('connection', (ws, req) => {
+  if (req.url?.startsWith('/ws-table')) {
+    tables.add(ws); ws.on('close', () => tables.delete(ws));
+    ws.on('message', (d) => { try { onTable(JSON.parse(String(d))); } catch (e) { console.error(e); } });
+    ws.send(JSON.stringify(snapTable()));
+    return;
+  }
+  let me: Member | null = null;
+  ws.on('close', () => me?.ws.delete(ws));
+  ws.on('message', (d) => {
+    let msg: any; try { msg = JSON.parse(String(d)); } catch { return; }
+    if (msg.t === 'join') {
+      me = members.find((x) => x.token === msg.token) ?? null;
+      if (!me) {
+        const name = String(msg.name ?? '').trim().slice(0, 8);
+        if (phase !== 'lobby' || !name || members.length >= 15 || members.some((x) => x.name === name)) return ws.send(JSON.stringify({ t: 'error', msg: phase !== 'lobby' ? '游戏已开始' : '名字为空、重复或人数已满' }));
+        me = { token: Math.random().toString(36).slice(2) + Date.now().toString(36), name, ws: new Set() };
+        members.push(me);
+      }
+      me.ws.add(ws);
+      ws.send(JSON.stringify({ t: 'token', token: me.token }));
+      return broadcast();
+    }
+    if (me) onPhone(me, msg);
+  });
+});
+
+if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop()!)) {
+  server.listen(PORT, () => console.log(`phones: ${joinUrl()}   speaker: http://localhost:${PORT}/table`));
+}
+export { server };

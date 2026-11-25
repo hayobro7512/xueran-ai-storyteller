@@ -1,0 +1,25 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>血染钟楼 · 主持屏</title>
+<style>
+body{margin:0;background:#14110f;color:#eadfce;font:22px/1.5 -apple-system,"PingFang SC",sans-serif;padding:24px}
+button{font:inherit;padding:12px 22px;border-radius:12px;border:0;background:#b3261e;color:#fff;margin-right:10px}button:disabled{opacity:.4}
+.row{display:flex;gap:32px;flex-wrap:wrap}.card{background:#221d19;border-radius:16px;padding:18px;min-width:260px}.dead{opacity:.4;text-decoration:line-through}
+#qr svg{width:260px;height:260px;background:#fff;border-radius:8px}.big{font-size:56px}.mut{color:#8c8070}
+</style></head><body><div id=app></div><label class=mut><input type=checkbox id=tts checked> 语音播报(通用提示)</label>
+<script>
+let S=null,ws,lastSlot=null;
+function connect(){ws=new WebSocket('ws://'+location.host+'/ws-table');ws.onmessage=e=>{S=JSON.parse(e.data);cue();render()};ws.onclose=()=>setTimeout(connect,1000)}connect();
+const send=o=>ws.send(JSON.stringify(o));
+function say(t){if(document.getElementById('tts').checked&&window.speechSynthesis){const u=new SpeechSynthesisUtterance(t);u.lang='zh-CN';speechSynthesis.speak(u)}}
+function cue(){const k=S.slot?S.slot.i:null;if(k!==lastSlot){if(k===1)say('天黑请闭眼。');else if(k)say('下一位,请查看手机。');else if(lastSlot)say('天亮了,请睁眼。');lastSlot=k}}
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+function render(){const s=S;let h='';
+ if(s.phase==='lobby'){h=`<h1>🩸 血染钟楼</h1><div class=row><div class=card id=qr><img src=/qr.svg width=260><div class=mut>${esc(s.url)}</div></div><div class=card><h3>已加入 ${s.roster.length} 人(5–15)</h3>${s.roster.map((x,i)=>`<div>${i+1}. ${esc(x)}</div>`).join('')}<p><button ${s.roster.length>=5?'':'disabled'} onclick="send({t:'start'})">开始游戏</button></p></div></div>`}
+ else{h=`<h2>${s.phase==='night'?'🌙 第 '+(s.day+1)+' 夜':s.phase==='day'?'☀️ 第 '+s.day+' 天':'游戏结束'}</h2>`;
+  if(s.slot)h+=`<div class=big>请看手机 ${s.slot.i} / ${s.slot.total}</div><p class=mut>每个环节时长固定,无论是否有人被唤醒。</p>`;
+  h+=`<div class=row><div class=card>${s.alive.map(p=>`<div class="${p.alive?'':'dead'}">${p.seat+1}号 ${esc(p.name)}</div>`).join('')}</div><div class=card style="flex:1">${s.pubLog.slice().reverse().map(l=>`<div>${esc(l)}</div>`).join('')||'<span class=mut>暂无</span>'}</div></div>`;
+  if(s.vote)h+=`<h3>投票中:${esc(s.vote.by)} 提名 ${esc(s.vote.of)}(${s.vote.done}/${s.vote.total} 已表态)</h3>`;
+  if(s.phase==='day')h+=`<p><button ${s.vote?'disabled':''} onclick="send({t:'endDay'})">结束白天,结算处决并入夜</button></p>`;
+  if(s.phase==='over')h+=`<button onclick="send({t:'reset'})">重新开始</button>`}
+ document.getElementById('app').innerHTML=h}
+</script></body></html>

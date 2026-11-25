@@ -1,0 +1,57 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>血染钟楼</title>
+<style>
+:root{--bg:#14110f;--fg:#eadfce;--mut:#8c8070;--acc:#b3261e;--card:#221d19}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.5 -apple-system,"PingFang SC",sans-serif;min-height:100vh}
+main{padding:16px;max-width:480px;margin:auto}h1,h2{margin:.3em 0}
+button,input{font:inherit;border-radius:10px;border:1px solid #4a3f35;background:var(--card);color:var(--fg);padding:12px 14px}
+button.p{background:var(--acc);border-color:var(--acc);color:#fff}button:disabled{opacity:.4}
+.card{background:var(--card);border-radius:14px;padding:14px;margin:12px 0}.mut{color:var(--mut);font-size:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.grid button.sel{background:var(--acc);border-color:var(--acc)}
+.dead{opacity:.45;text-decoration:line-through}
+body.sleep{background:#000}body.sleep main>*{display:none}body.sleep #night{display:block}
+body.awake{background:#1c1505}
+#night{text-align:center;margin-top:30vh;color:#3a3a3a}
+pre{white-space:pre-wrap;margin:0;font:inherit}
+</style></head><body><main id="app"></main>
+<script>
+const $=document.getElementById('app');let S=null,ws,sel=[],reveal=false,lastBuzz=0,errMsg='';
+const tok=localStorage.botcToken;
+function connect(){ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);
+ ws.onopen=()=>{if(tok||localStorage.botcName)ws.send(JSON.stringify({t:'join',token:localStorage.botcToken,name:localStorage.botcName}))};
+ ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.t==='token')localStorage.botcToken=m.token;
+  else if(m.t==='error'){errMsg=m.msg;delete localStorage.botcName;S=null;render()}
+  else{S=m;if(m.buzz&&m.buzz!==lastBuzz){lastBuzz=m.buzz;navigator.vibrate&&navigator.vibrate([400,150,400,150,400])}
+   if(m.toast)alert(m.toast);render()}};
+ ws.onclose=()=>setTimeout(connect,1000)}
+connect();
+const send=o=>ws.send(JSON.stringify(o));
+try{navigator.wakeLock&&document.addEventListener('click',()=>navigator.wakeLock.request('screen').catch(()=>{}),{once:true})}catch{}
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const nm=p=>`${p.seat+1}号 ${esc(p.name)}`;
+window.pick=i=>{const k=S.prompt.count;sel=sel.includes(i)?sel.filter(x=>x!==i):[...sel,i].slice(-k);render()};
+function render(){
+ document.body.className='';
+ if(!S||!S.me||(S.phase==='lobby'&&!localStorage.botcName&&!localStorage.botcToken)){
+  $.innerHTML=`<h1>🩸 血染钟楼</h1><p class="mut">${errMsg}</p><input id=n maxlength=8 placeholder="你的名字"> <button class=p onclick="localStorage.botcName=n.value.trim();connect2()">加入</button>`;return}
+ if(S.phase==='lobby'){$.innerHTML=`<h1>等待开始</h1><p class="mut">你是 ${S.me.seat+1} 号:${esc(S.me.name)}。等主持人点"开始"。</p><div class=card>${S.roster.map((x,i)=>`<div>${i+1}. ${esc(x)}</div>`).join('')}</div>`;return}
+ const r=S.role;
+ const night=S.phase==='night';
+ if(night&&!S.awake){document.body.className='sleep';$.innerHTML='<div id=night>夜晚<br>请闭眼,手机扣在桌上</div>';return}
+ let h='';
+ if(night&&S.awake){document.body.className='awake';h+=`<h2>🌙 轮到你了</h2>`}
+ h+=`<div class=card><button id=rv ontouchstart="reveal=true;render()" ontouchend="reveal=false;render()" onmousedown="reveal=true;render()" onmouseup="reveal=false;render()">${reveal?'':'按住查看身份'}</button>${reveal?`<h2>${r.zh} <span class=mut>${r.team}</span></h2><div class=mut>${r.ability}</div>`:''}</div>`;
+ if(!S.alive)h+='<p class=mut>你已死亡(仍可发言;若还有幽灵票,可投一次票)。</p>';
+ if(S.prompt){const p=S.prompt;h+=`<div class=card><h3>${p.title}(选 ${p.count} 人)</h3><div class=grid>${p.options.map(i=>`<button class="${sel.includes(i)?'sel':''}" onclick="pick(${i})">${nm(S.players[i])}${S.players[i].alive?'':' ✝'}</button>`).join('')}</div><p><button class=p ${sel.length===p.count?'':'disabled'} onclick="send({t:'choose',seats:sel});sel=[]">确认</button></p></div>`}
+ if(S.infos.length&&(S.awake||!night)){const last=S.infos[S.infos.length-1];h+=`<div class=card><b>你得到的信息</b>${S.infos.slice().reverse().map(x=>`<pre class=mut>${esc(x.text)}</pre>`).join('<hr>')}</div>`}
+ if(S.vote){const v=S.vote;h+=`<div class=card><h3>投票:处决 ${nm(S.players[v.of])}?</h3><p class=mut>${nm(S.players[v.by])} 提名。</p>${v.canVote?`<div class=grid><button class="${v.mine===true?'sel':''}" onclick="send({t:'hand',up:true})">✋ 举手</button><button class="${v.mine===false?'sel':''}" onclick="send({t:'hand',up:false})">放下</button></div>`:'<p class=mut>你没有投票权。</p>'}</div>`}
+ if(S.phase==='day'&&!S.vote){
+  if(S.canNominate)h+=`<div class=card><b>提名</b><div class=grid>${S.players.filter(p=>!S.nominees.includes(p.seat)).map(p=>`<button onclick="if(confirm('提名 ${p.seat+1}号?'))send({t:'nominate',of:${p.seat}})">${nm(p)}</button>`).join('')}</div></div>`;
+  if(S.canSlay)h+=`<div class=card><b>猎手射击(整局一次)</b><div class=grid>${S.players.filter(p=>p.alive).map(p=>`<button onclick="if(confirm('射击 ${p.seat+1}号?'))send({t:'slay',target:${p.seat}})">${nm(p)}</button>`).join('')}</div></div>`}
+ if(S.phase==='over')h+=`<h2>${S.winner==='good'?'善良阵营获胜':'邪恶阵营获胜'}</h2>`;
+ h+=`<div class=card><b>玩家</b><div>${S.players.map(p=>`<span class="${p.alive?'':'dead'}">${nm(p)}</span>`).join(' · ')}</div></div>`;
+ h+=`<div class=card><b>公开记录</b>${S.pubLog.slice(-12).reverse().map(l=>`<div class=mut>${esc(l)}</div>`).join('')}</div>`;
+ $.innerHTML=h}
+function connect2(){errMsg='';if(ws.readyState===1)ws.send(JSON.stringify({t:'join',name:localStorage.botcName}))}
+render();
+</script></body></html>

@@ -1,0 +1,35 @@
+// Smoke test: 7 bot "phones" + a table client play one full game over real WebSockets.
+process.env.SLOT_MS = '30'; process.env.VOTE_MS = '800'; process.env.PORT = '3917';
+import assert from 'node:assert';
+import { WebSocket } from 'ws';
+const { server } = await import('../server.ts');
+await new Promise<void>((r) => server.listen(3917, r));
+const url = 'ws://localhost:3917';
+const open = (p = '') => new Promise<WebSocket>((r) => { const w = new WebSocket(url + p); w.on('open', () => r(w)); });
+const table = await open('/ws-table');
+let T: any; table.on('message', (d) => { T = JSON.parse(String(d)); });
+let toasts = 0, infos = 0, nights = 0;
+const bots = await Promise.all(Array.from({ length: 7 }, async (_, i) => {
+  const w = await open(); w.send(JSON.stringify({ t: 'join', name: 'bot' + i }));
+  w.on('message', (d) => {
+    const s = JSON.parse(String(d)); if (s.t !== 'state') return;
+    if (s.toast) toasts++;
+    infos = Math.max(infos, s.infos?.length ?? 0);
+    if (s.prompt) { const o = s.prompt.options.filter((x: number) => s.players[x].alive); w.send(JSON.stringify({ t: 'choose', seats: o.slice(0, s.prompt.count) })); }
+    if (s.vote?.canVote && s.vote.mine === null) w.send(JSON.stringify({ t: 'hand', up: Math.random() < 0.6 }));
+    if (s.canNominate && Math.random() < 0.3) w.send(JSON.stringify({ t: 'nominate', of: s.players.filter((p: any) => !s.nominees.includes(p.seat))[0]?.seat }));
+  });
+  return w;
+}));
+await new Promise((r) => setTimeout(r, 200));
+assert.equal(T.roster.length, 7);
+table.send(JSON.stringify({ t: 'start' }));
+const t0 = Date.now();
+while (T.phase !== 'over' && Date.now() - t0 < 60000) {
+  if (T.phase === 'day' && !T.vote) { await new Promise((r) => setTimeout(r, 1500)); if (T.phase === 'day' && !T.vote) { nights++; table.send(JSON.stringify({ t: 'endDay' })); } }
+  await new Promise((r) => setTimeout(r, 200));
+}
+assert.equal(T.phase, 'over', 'game finished');
+assert.ok(infos > 0, 'phones got private info');
+console.log('ok: game over after', nights, 'days;', T.pubLog.at(-1)?.slice(0, 40), `toasts=${toasts}`);
+bots.forEach((w) => w.close()); table.close(); server.close(); process.exit(0);
