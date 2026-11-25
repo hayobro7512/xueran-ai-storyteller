@@ -12,7 +12,7 @@ cd web && npm i && npm start      # loads ../.env (ANTHROPIC_API_KEY) if present
 4. Keep the table laptop's mic on (听写): players speak in turn (轮流发言) and the storyteller listens, e.g. to judge 洗脑 madness and when to end the day.
 5. Start. At night only your phone wakes you; every role slot lasts 15s so timing leaks nothing.
 
-Voice: add AZURE_SPEECH_KEY and AZURE_SPEECH_REGION to .env (Azure Speech free tier) for the storyteller voice; without it the browser's voice is used.
+Voice (Yunjian, free, no key): `pip install edge-tts`, then once `node web/prerender.ts` (~2 min) to save the fixed lines. Optional official route: AZURE_SPEECH_KEY + AZURE_SPEECH_REGION in .env. Other voice: TTS_VOICE=zh-CN-YunxiaNeural.
 
 No key = free code-only storyteller, no AI seats. With a key: Claude Sonnet storyteller and AI seats (~$0.2-0.7 per AI-filled game).
 
@@ -24,5 +24,5 @@ No key = free code-only storyteller, no AI seats. With a key: Claude Sonnet stor
 - `research/` storyteller craft, in-person design, existing AI games, AI players
 
 ## Not done
-Real-phone test, picking the Azure voice by ear, balance tuning with real games, Travellers/jinxes, WeChat mini-program (web page opens inside WeChat for now).
+Real-phone test, balance tuning with real games, Travellers/jinxes, WeChat mini-program (web page opens inside WeChat for now).
 Role names/text belong to The Pandemonium Institute: keep this private and free unless licensed.
