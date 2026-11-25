@@ -1,0 +1,258 @@
+{
+ "source": {
+  "video": "https://www.youtube.com/watch?v=VEKA7ntQGmk",
+  "title": "Blood on the Clocktower Storyteller Perspective - Something Old... Something New! Trouble Brewing!",
+  "channel": "Nocturne Gaming",
+  "script": "Trouble Brewing",
+  "players": 13,
+  "setup": "Imp + 3 Minions (Poisoner, Spy, Scarlet Woman/Baron mentioned in description: Baron)",
+  "note": "Two co-storytellers discuss each choice out loud. Names/roles come from YouTube auto-captions (garbled): seat names are approximate. Grimoire is not shown in captions, only talked about."
+ },
+ "decisions": [
+  {
+   "id": 1,
+   "t": "3:05",
+   "phase": "N1",
+   "point": "fortune_teller_red_herring",
+   "state": "FT=King Wicked; good info roles incl Undertaker, Empath, Mayor, Virgin; Spy in play",
+   "options": [
+    "Narn",
+    "Undertaker (Camo)",
+    "Mayor",
+    "Va Knight"
+   ],
+   "choice": "Va Knight (Empath)",
+   "why": "Rejected Narn: would make Washerwoman's ping look evil and Spy is never a plausible red herring early; Undertaker sells the Spy; wanted a likely nominator not the red herring; spicy but keeps new player involved",
+   "confidence": "med (later talk says Va Knight was the red herring)"
+  },
+  {
+   "id": 2,
+   "t": "3:05",
+   "phase": "N1",
+   "point": "washerwoman_ping",
+   "state": "Spy in play, new players at table",
+   "options": [
+    "tame ping",
+    "ping that includes the Spy"
+   ],
+   "choice": "ping that includes the Spy (Narn thinks he is pinged off the Spy)",
+   "why": "'Not too spicy for new players' but wanted the Spy to be a decoy",
+   "confidence": "med"
+  },
+  {
+   "id": 3,
+   "t": "~3:30",
+   "phase": "N1",
+   "point": "drunk_identity",
+   "state": "Drunk is one player; Chef-like info role considered",
+   "options": [
+    "Chef/Virgin",
+    "Soldier/Mayor"
+   ],
+   "choice": "Drunk believes an info role; 'Soldier works' discussed, later Darion revealed as the Drunk",
+   "why": "Keep a role that can't visibly fail; Chef number later given as a bad number",
+   "confidence": "low"
+  },
+  {
+   "id": 4,
+   "t": "~5:00",
+   "phase": "N1",
+   "point": "chef_number",
+   "state": "Chef is the drunk Darion; exactly one evil pair; player asks for a 3",
+   "options": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "choice": "1 (told: 'one pair of evil players')",
+   "why": "'Chef one is very spicy'; refused to give the number the player wanted because it does not match the setup; Drunk gets a plausible false number",
+   "confidence": "med"
+  },
+  {
+   "id": 5,
+   "t": "~6:00",
+   "phase": "N1",
+   "point": "empath_number",
+   "state": "Empath = Va Knight (new player), sober; both neighbours good",
+   "options": [
+    0,
+    1,
+    2
+   ],
+   "choice": "0",
+   "why": "Truth; also asked player what number they like but gave truth",
+   "confidence": "med"
+  },
+  {
+   "id": 6,
+   "t": "~7:30",
+   "phase": "N1",
+   "point": "fortune_teller_result",
+   "state": "FT King checks Bees + Hope; Poisoner has poisoned Bees; Bees is Recluse; Hope is Scarlet Woman",
+   "options": [
+    "yes",
+    "no"
+   ],
+   "choice": "no (FT trusts Bees/Hope pair)",
+   "why": "Poisoned Recluse could not register evil this night; result is a legal true no / mismatch; ST said 'interesting game'",
+   "confidence": "med"
+  },
+  {
+   "id": 7,
+   "t": "~8:00",
+   "phase": "N1",
+   "point": "poisoner_target_acceptance",
+   "state": "Poisoner (Blue) picks Bees; ST hopes Bees is important",
+   "options": "n/a",
+   "choice": "Bees poisoned and the info roles around her affected",
+   "why": "Player's choice; ST then adjusted info accordingly",
+   "confidence": "high"
+  },
+  {
+   "id": 8,
+   "t": "27:00",
+   "phase": "N2",
+   "point": "fortune_teller_poisoned_result",
+   "state": "King Wicked (FT) poisoned by Poisoner, picks neighbours Yousef + Kimo; red herring is Va Knight, neither is the red herring",
+   "options": [
+    "yes",
+    "no"
+   ],
+   "choice": "yes (although the pair would have said no un-poisoned)",
+   "why": "Poisoned FT can get false info; co-ST later said 'I'm not sure you should have given King a yes' – wanted evil to hide poisoner",
+   "confidence": "med"
+  },
+  {
+   "id": 9,
+   "t": "~24:30",
+   "phase": "N2",
+   "point": "undertaker_info",
+   "state": "Washerwoman was executed day 1",
+   "options": [
+    "Washerwoman",
+    "other"
+   ],
+   "choice": "Washerwoman (true)",
+   "why": "Undertaker sober and true",
+   "confidence": "high"
+  },
+  {
+   "id": 10,
+   "t": "48:30",
+   "phase": "N3",
+   "point": "fortune_teller_result",
+   "state": "King picks Va Knight + Blader Mouse; Va Knight is red herring",
+   "options": [
+    "yes",
+    "no"
+   ],
+   "choice": "yes",
+   "why": "Red herring registers as Demon",
+   "confidence": "high"
+  },
+  {
+   "id": 11,
+   "t": "~49:30",
+   "phase": "N3",
+   "point": "undertaker_info_for_executed_imp",
+   "state": "Yousef (the Imp) executed day 3 per discussion? shown as Imp to sell Malachi/Imp narrative",
+   "options": [
+    "Imp",
+    "other evil/townsfolk role"
+   ],
+   "choice": "show Imp ('Yousef was the Imp')",
+   "why": "King got a yes on Yousef earlier so Imp is consistent; 'Undertakers are always Imps anyway'; ST later said in retrospect another role would have helped evil more",
+   "confidence": "med"
+  },
+  {
+   "id": 12,
+   "t": "~66:00",
+   "phase": "N4",
+   "point": "undertaker_info_spy_registration",
+   "state": "Blader Mouse (Spy) executed, claimed Librarian; FT got a yes elsewhere",
+   "options": [
+    "Spy",
+    "Librarian",
+    "other"
+   ],
+   "choice": "show Librarian (Spy registers as good)",
+   "why": "Sell the idea that King is the drunk (explains the FT yes) and keep evil alive; Spy misregistration used deliberately",
+   "confidence": "med"
+  },
+  {
+   "id": 13,
+   "t": "66:30",
+   "phase": "N4",
+   "point": "soldier_vs_imp_kill",
+   "state": "Camo (Soldier) is poisoned this night; Imp kills Camo",
+   "options": [
+    "protected",
+    "dies"
+   ],
+   "choice": "dies",
+   "why": "Poisoned Soldier loses protection; plain resolution",
+   "confidence": "high"
+  },
+  {
+   "id": 14,
+   "t": "~87:00",
+   "phase": "N5",
+   "point": "mayor_bounce",
+   "state": "Imp attacks Mayor (Writings); good ahead? evil needs help; Empath alive and getting 1s; Monk claim by Malachi protects Virgin",
+   "options": [
+    "Mayor dies",
+    "bounce to Empath",
+    "bounce to Virgin",
+    "bounce to someone else"
+   ],
+   "choice": "Mayor (Writings) dies",
+   "why": "'Evil needs the help': bouncing to Virgin would break the Monk bluff; bouncing to Empath is mean; killing Mayor honours the Imp's request",
+   "confidence": "high"
+  },
+  {
+   "id": 15,
+   "t": "~86:00",
+   "phase": "N5",
+   "point": "empath_number_final",
+   "state": "Empath Va Knight, neighbours good; Imp has just died/passed",
+   "options": [
+    0,
+    1,
+    2
+   ],
+   "choice": "1 each night (true)",
+   "why": "Evil neighbour via Hope; plain truth",
+   "confidence": "med"
+  },
+  {
+   "id": 16,
+   "t": "~104:00",
+   "phase": "N6",
+   "point": "new_demon_choice",
+   "state": "Imp starpassed; Hope (Scarlet Woman) becomes the new Imp",
+   "options": [
+    "Hope"
+   ],
+   "choice": "Hope (only legal Scarlet Woman)",
+   "why": "Rule; ST chose to let new Imp pick King",
+   "confidence": "high"
+  },
+  {
+   "id": 17,
+   "t": "~106:00",
+   "phase": "N6",
+   "point": "empath_number_end",
+   "state": "Empath Va Knight, final three, evil has one neighbour",
+   "options": [
+    0,
+    1,
+    2
+   ],
+   "choice": "1",
+   "why": "Truth",
+   "confidence": "high"
+  }
+ ],
+ "caveat": "Reconstructed from auto-captions + video description; seat names unreliable; 'confidence' marks how sure the state/choice is. Not 20+ distinct real decision points: many are truthful-resolution rows, so the genuine judgement calls are 1,2,3,4,6,8,10,11,12,14."
+}
