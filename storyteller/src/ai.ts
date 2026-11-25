@@ -83,7 +83,7 @@ export function checkFreeInfo(g: Game, req: InfoRequest, a: Info): string | null
 
 export function aiStoryteller(opts: { model?: string; effort?: 'low' | 'medium' | 'high'; client?: Anthropic; decisions?: Decision[] } = {}) {
   const model = opts.model ?? 'claude-haiku-5-5';
-  const client = opts.client ?? new Anthropic();
+  const client = opts.client ?? new Anthropic({ timeout: 30_000, maxRetries: 1 }); // live games can't wait minutes; failures fall back to rules
   const decisions = opts.decisions ?? [];
   const rules = ruleStoryteller(decisions);
   const stats: AiStats = { calls: 0, inTok: 0, outTok: 0, illegal: 0, fallbacks: 0, ms: 0 };

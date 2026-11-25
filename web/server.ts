@@ -5,7 +5,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import { WebSocketServer, WebSocket } from 'ws';
 import QRCode from 'qrcode';
-import { Game, RuleError, ROLES, FIRST_NIGHT, OTHER_NIGHT, randomStoryteller, type Agents, type ChoiceRequest, type GameEvent, type Storyteller } from '../engine/src/index.ts';
+import { Game, RuleError, ROLES, FIRST_NIGHT, OTHER_NIGHT, type Agents, type ChoiceRequest, type GameEvent, type Storyteller } from '../engine/src/index.ts';
+import { ruleStoryteller } from '../storyteller/src/policy.ts';
+import { aiStoryteller } from '../storyteller/src/ai.ts';
 
 const TEAM_ZH: Record<string, string> = { townsfolk: '镇民', outsider: '外来者', minion: '爪牙', demon: '恶魔' };
 const ABILITY_ZH: Record<string, string> = {
@@ -40,7 +42,9 @@ let prompt = new Map<number, { type: 'choose'; req: ChoiceRequest }>();
 let vote: { by: number; of: number; hands: Map<number, boolean>; eligible: number[]; endsAt: number } | null = null;
 let lastVote: { of: number; count: number; voters: number[] } | null = null;
 const toasts = new Map<number, string>();
-let makeStoryteller: () => Storyteller = randomStoryteller;
+// Claude storyteller when a key is set (npm start loads ../.env), else the free rule storyteller. Bad/failed Claude answers fall back to rules per call.
+const useAi = !!process.env.ANTHROPIC_API_KEY;
+let makeStoryteller: () => Storyteller = () => (useAi ? aiStoryteller().st : ruleStoryteller());
 export const setStoryteller = (f: () => Storyteller) => { makeStoryteller = f; };
 
 // ---------- engine glue: night choices wait for phones ----------
@@ -290,6 +294,6 @@ wss.on('connection', (ws, req) => {
 });
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop()!)) {
-  server.listen(PORT, () => console.log(`phones: ${joinUrl()}   speaker: http://localhost:${PORT}/table`));
+  server.listen(PORT, () => console.log(`phones: ${joinUrl()}   speaker: http://localhost:${PORT}/table   storyteller: ${useAi ? 'Claude Haiku' : 'rules (no ANTHROPIC_API_KEY)'}`));
 }
 export { server };

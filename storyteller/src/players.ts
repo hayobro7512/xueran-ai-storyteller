@@ -57,7 +57,8 @@ export async function playGame(n: number, seed: number, st: Storyteller, maxDays
     const plans: [number, number][] = [];
     const t1 = top.find((p) => p.seat !== good[0]?.seat);
     if (good.length && t1) plans.push([good[0].seat, t1.seat]);
-    if (evil.length && good.length > 1) plans.push([evil[0].seat, g.pick(good.filter((p) => p.seat !== t1?.seat)).seat]);
+    const prey = good.filter((p) => p.seat !== t1?.seat);
+    if (evil.length && prey.length) plans.push([evil[0].seat, g.pick(prey).seat]); // incl. the last good player at 3 alive
     for (const [by, of] of plans) {
       if (g.s.dayOver || g.s.winner || g.s.nominees.includes(of) || !g.s.players[by].alive) continue;
       await g.nominate(by, of);
