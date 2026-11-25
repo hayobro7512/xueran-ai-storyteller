@@ -1,0 +1,141 @@
+[
+ {
+  "id": "_meta",
+  "name": "江城·启",
+  "author": "板 (Kudou板上行歌)",
+  "players": "7-15",
+  "source": "https://www.bilibili.com/opus/1115093000337227781",
+  "distribution": {
+   "7": {
+    "townsfolk": 5,
+    "outsider": 0,
+    "minion": 1,
+    "demon": 1
+   },
+   "8": {
+    "townsfolk": 5,
+    "outsider": 1,
+    "minion": 1,
+    "demon": 1
+   },
+   "9": {
+    "townsfolk": 5,
+    "outsider": 2,
+    "minion": 1,
+    "demon": 1
+   },
+   "10": {
+    "townsfolk": 7,
+    "outsider": 0,
+    "minion": 2,
+    "demon": 1
+   },
+   "11": {
+    "townsfolk": 7,
+    "outsider": 1,
+    "minion": 2,
+    "demon": 1
+   },
+   "12": {
+    "townsfolk": 7,
+    "outsider": 2,
+    "minion": 2,
+    "demon": 1
+   },
+   "13": {
+    "townsfolk": 9,
+    "outsider": 0,
+    "minion": 3,
+    "demon": 1
+   },
+   "14": {
+    "townsfolk": 9,
+    "outsider": 1,
+    "minion": 3,
+    "demon": 1
+   },
+   "15": {
+    "townsfolk": 9,
+    "outsider": 2,
+    "minion": 3,
+    "demon": 1
+   }
+  },
+  "firstNight": [
+   "dusk",
+   "minioninfo",
+   "demoninfo",
+   "preacher",
+   "empath",
+   "fortuneteller",
+   "seamstress",
+   "knight",
+   "yinyangshi",
+   "dawn"
+  ],
+  "otherNight": [
+   "dusk",
+   "preacher",
+   "gambler",
+   "monk",
+   "scarletwoman",
+   "imp",
+   "nodashii",
+   "vigormortis",
+   "ojo",
+   "assassin",
+   "geling",
+   "moonchild",
+   "barber",
+   "farmer",
+   "empath",
+   "fortuneteller",
+   "undertaker",
+   "towncrier",
+   "seamstress",
+   "dawn"
+  ],
+  "note": "Custom (not in botc-release): yinyangshi 阴阳师, geling 歌伶 (defined inline). 戏法师=alsaahir, 城镇公告员=towncrier, 奥赫=ojo. Baron +2 outsiders, Vigormortis -1 outsider."
+ },
+ "knight",
+ {
+  "id": "yinyangshi",
+  "name": "Yin-Yang Master",
+  "zh": "阴阳师",
+  "team": "townsfolk",
+  "ability": "在你的首个夜晚,你会得知两个善良角色和两个邪恶角色。其中有且只有两个角色在场。",
+  "firstNight": 0,
+  "otherNight": 0
+ },
+ "empath",
+ "fortuneteller",
+ "preacher",
+ "undertaker",
+ "monk",
+ "gambler",
+ "towncrier",
+ "seamstress",
+ {
+  "id": "geling",
+  "name": "Songstress",
+  "zh": "歌伶",
+  "team": "townsfolk",
+  "ability": "每局游戏限一次,在白天时,你可以提议所有玩家观看你的演出,并从同意参加的玩家中选择你的观众。如果恶魔成为了观众,你会在当晚死亡。",
+  "firstNight": 0,
+  "otherNight": 0
+ },
+ "alsaahir",
+ "farmer",
+ "drunk",
+ "saint",
+ "moonchild",
+ "barber",
+ "baron",
+ "assassin",
+ "scarletwoman",
+ "goblin",
+ "imp",
+ "vigormortis",
+ "nodashii",
+ "ojo"
+]

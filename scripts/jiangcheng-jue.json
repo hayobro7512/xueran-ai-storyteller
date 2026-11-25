@@ -1,0 +1,127 @@
+[
+ {
+  "id": "_meta",
+  "name": "江城·决",
+  "author": "际尘",
+  "players": "7-15",
+  "source": "https://www.bilibili.com/opus/1115094615291068416",
+  "distribution": {
+   "7": {
+    "townsfolk": 5,
+    "outsider": 0,
+    "minion": 1,
+    "demon": 1
+   },
+   "8": {
+    "townsfolk": 5,
+    "outsider": 1,
+    "minion": 1,
+    "demon": 1
+   },
+   "9": {
+    "townsfolk": 5,
+    "outsider": 2,
+    "minion": 1,
+    "demon": 1
+   },
+   "10": {
+    "townsfolk": 7,
+    "outsider": 0,
+    "minion": 2,
+    "demon": 1
+   },
+   "11": {
+    "townsfolk": 7,
+    "outsider": 1,
+    "minion": 2,
+    "demon": 1
+   },
+   "12": {
+    "townsfolk": 7,
+    "outsider": 2,
+    "minion": 2,
+    "demon": 1
+   },
+   "13": {
+    "townsfolk": 9,
+    "outsider": 0,
+    "minion": 3,
+    "demon": 1
+   },
+   "14": {
+    "townsfolk": 9,
+    "outsider": 1,
+    "minion": 3,
+    "demon": 1
+   },
+   "15": {
+    "townsfolk": 9,
+    "outsider": 2,
+    "minion": 3,
+    "demon": 1
+   }
+  },
+  "firstNight": [
+   "dusk",
+   "minioninfo",
+   "demoninfo",
+   "widow",
+   "godfather",
+   "cerenovus",
+   "investigator",
+   "chef",
+   "empath",
+   "fortuneteller",
+   "grandmother",
+   "dreamer",
+   "seamstress",
+   "dawn"
+  ],
+  "otherNight": [
+   "dusk",
+   "gambler",
+   "monk",
+   "cerenovus",
+   "scarletwoman",
+   "imp",
+   "nodashii",
+   "vortox",
+   "vigormortis",
+   "godfather",
+   "moonchild",
+   "grandmother",
+   "empath",
+   "fortuneteller",
+   "dreamer",
+   "oracle",
+   "seamstress",
+   "dawn"
+  ],
+  "note": "Godfather/Vigormortis: -1 outsider (or +1 for Godfather). Pixie(变脸师), Mutant(畸形秀演员), Cerenovus(洗脑师) use 'mad' (疯狂)."
+ },
+ "chef",
+ "investigator",
+ "grandmother",
+ "empath",
+ "fortuneteller",
+ "dreamer",
+ "monk",
+ "gambler",
+ "oracle",
+ "seamstress",
+ "pixie",
+ "artist",
+ "virgin",
+ "drunk",
+ "recluse",
+ "mutant",
+ "moonchild",
+ "scarletwoman",
+ "godfather",
+ "cerenovus",
+ "widow",
+ "imp",
+ "vortox",
+ "nodashii",
+ "vigormortis"
+]

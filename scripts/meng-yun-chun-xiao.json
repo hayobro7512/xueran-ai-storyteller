@@ -1,0 +1,140 @@
+[
+ {
+  "id": "_meta",
+  "name": "梦殒春宵 (Sects & Violets)",
+  "author": "official",
+  "players": "5-15",
+  "distribution": {
+   "5": {
+    "townsfolk": 3,
+    "outsider": 0,
+    "minion": 1,
+    "demon": 1
+   },
+   "6": {
+    "townsfolk": 3,
+    "outsider": 1,
+    "minion": 1,
+    "demon": 1
+   },
+   "7": {
+    "townsfolk": 5,
+    "outsider": 0,
+    "minion": 1,
+    "demon": 1
+   },
+   "8": {
+    "townsfolk": 5,
+    "outsider": 1,
+    "minion": 1,
+    "demon": 1
+   },
+   "9": {
+    "townsfolk": 5,
+    "outsider": 2,
+    "minion": 1,
+    "demon": 1
+   },
+   "10": {
+    "townsfolk": 7,
+    "outsider": 0,
+    "minion": 2,
+    "demon": 1
+   },
+   "11": {
+    "townsfolk": 7,
+    "outsider": 1,
+    "minion": 2,
+    "demon": 1
+   },
+   "12": {
+    "townsfolk": 7,
+    "outsider": 2,
+    "minion": 2,
+    "demon": 1
+   },
+   "13": {
+    "townsfolk": 9,
+    "outsider": 0,
+    "minion": 3,
+    "demon": 1
+   },
+   "14": {
+    "townsfolk": 9,
+    "outsider": 1,
+    "minion": 3,
+    "demon": 1
+   },
+   "15": {
+    "townsfolk": 9,
+    "outsider": 2,
+    "minion": 3,
+    "demon": 1
+   }
+  },
+  "firstNight": [
+   "dusk",
+   "philosopher",
+   "minioninfo",
+   "demoninfo",
+   "snakecharmer",
+   "eviltwin",
+   "witch",
+   "cerenovus",
+   "clockmaker",
+   "dreamer",
+   "seamstress",
+   "mathematician",
+   "dawn"
+  ],
+  "otherNight": [
+   "dusk",
+   "philosopher",
+   "snakecharmer",
+   "witch",
+   "cerenovus",
+   "pithag",
+   "fanggu",
+   "nodashii",
+   "vortox",
+   "vigormortis",
+   "barber",
+   "sweetheart",
+   "sage",
+   "dreamer",
+   "flowergirl",
+   "towncrier",
+   "oracle",
+   "seamstress",
+   "juggler",
+   "mathematician",
+   "dawn"
+  ],
+  "note": "Official edition, very common in Chinese community play. Pit-Hag/Witch/Evil Twin/Cerenovus need extra engine logic."
+ },
+ "clockmaker",
+ "dreamer",
+ "snakecharmer",
+ "mathematician",
+ "flowergirl",
+ "towncrier",
+ "oracle",
+ "savant",
+ "seamstress",
+ "philosopher",
+ "artist",
+ "juggler",
+ "sage",
+ "mutant",
+ "sweetheart",
+ "barber",
+ "klutz",
+ "eviltwin",
+ "witch",
+ "cerenovus",
+ "pithag",
+ "fanggu",
+ "vigormortis",
+ "nodashii",
+ "vortox"
+]
