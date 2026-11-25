@@ -46,11 +46,19 @@ button.ghost{background:transparent;border-color:var(--line);color:var(--mut);bo
 @keyframes in{from{opacity:0;transform:translateY(6px)}}
 </style></head><body>
 <div id=app></div>
-<div class=ctl><label><input type=checkbox id=tts checked> 说书人语音</label></div>
+<div class=ctl><label><input type=checkbox id=tts checked> 说书人语音</label> <label><input type=checkbox id=mic checked> 听写(笔记本麦克风)</label></div>
 <script>
 let S=null,ws,spoken=null;const app=document.getElementById('app');
 function connect(){ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws-table');ws.onmessage=e=>{S=JSON.parse(e.data);voice();render()};ws.onclose=()=>setTimeout(connect,1000)}connect();
 const send=o=>ws.send(JSON.stringify(o));
+// speech-to-text from the laptop mic (localhost is allowed); server attributes lines to the current speaker
+let rec=null,micDenied=false;const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+function mic(){const on=R&&!micDenied&&document.getElementById('mic')?.checked;
+ if(!on){if(rec){const r=rec;rec=null;r.stop()}return}
+ if(rec)return;const r=rec=new R();r.lang='zh-CN';r.continuous=true;
+ r.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)send({t:'heard',text:e.results[i][0].transcript})};
+ r.onend=()=>{if(rec===r){rec=null;mic()}};r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')micDenied=true};try{r.start()}catch{}}
+setInterval(mic,2000);
 // Storyteller voice: speak each new line once. window.say is the hook a better TTS replaces.
 window.say=window.say||(t=>{if(!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(t);u.lang='zh-CN';u.rate=.85;u.pitch=.8;speechSynthesis.speak(u)});
 function voice(){const v=S.voice||[];if(spoken===null){spoken=new Set(v.map(x=>x.seq));return}
