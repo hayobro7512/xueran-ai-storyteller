@@ -16,7 +16,7 @@ setBrain((_seats) => ({
 await new Promise<void>((r) => server.listen(3918, r));
 const open = (p = '') => new Promise<WebSocket>((r) => { const w = new WebSocket('ws://localhost:3918' + p); w.on('open', () => r(w)); });
 const table = await open('/ws-table');
-let T: any; table.on('message', (d) => { T = JSON.parse(String(d)); });
+let T: any, sawChat = false; table.on('message', (d) => { T = JSON.parse(String(d)); if (T.chat?.length) sawChat = true; }); // seen in the handler: the game can end mid-wait
 const bots = await Promise.all(Array.from({ length: 5 }, async (_, i) => {
   const w = await open(); w.send(JSON.stringify({ t: 'join', name: 'bot' + i }));
   w.on('message', (d) => {
@@ -31,9 +31,8 @@ table.send(JSON.stringify({ t: 'addAi' })); table.send(JSON.stringify({ t: 'addA
 await new Promise((r) => setTimeout(r, 300));
 assert.equal(T.roster.length, 7); assert.equal(T.ai.filter(Boolean).length, 2);
 table.send(JSON.stringify({ t: 'start' }));
-let sawChat = false; const t0 = Date.now();
+const t0 = Date.now();
 while (T.phase !== 'over' && Date.now() - t0 < 60000) {
-  if (T.chat.length) sawChat = true;
   if (T.phase === 'day' && !T.vote) { await new Promise((r) => setTimeout(r, 1500)); if (T.phase === 'day' && !T.vote) table.send(JSON.stringify({ t: 'endDay' })); }
   await new Promise((r) => setTimeout(r, 200));
 }

@@ -24,8 +24,21 @@ const ABILITY_ZH: Record<string, string> = {
   drunk: '你不知道自己是酒鬼。你以为自己是某个镇民,但你并没有能力。', recluse: '你可能被当作邪恶阵营/爪牙/恶魔,即使死亡。', saint: '若你被处决,你的阵营失败。',
   poisoner: '每晚选一名玩家:他今晚和明天白天中毒。', spy: '每晚查看魔典。你可能被当作善良阵营的镇民或外来者。', scarletwoman: '若场上至少 5 人存活且恶魔死亡,你变成恶魔。',
   baron: '场上额外增加 2 名外来者。', imp: '每晚(首夜除外)选一名玩家:他死亡。若你选自己,一名爪牙变成小恶魔。',
+  grandmother: '首夜得知一名善良玩家和他的身份。若恶魔杀死了他,你也会死亡。', dreamer: '每晚选一名其他玩家:得知一个善良角色和一个邪恶角色,其中一个是他的身份。',
+  gambler: '每晚(首夜除外)选一名玩家并猜他的角色:若猜错,你死亡。', oracle: '每晚(首夜除外)得知死亡玩家中有几位是邪恶的。',
+  seamstress: '每局一次,夜晚选两名其他玩家:得知他们是否属于同一阵营。', pixie: '首夜得知一个在场的镇民角色。若你"疯狂"地证明自己是这个角色,他死亡时你获得他的能力。',
+  artist: '每局一次,白天私下向说书人问一个是非题。', mutant: '若你"疯狂"地证明自己是外来者,你可能被处决。',
+  moonchild: '当你得知自己死亡时,公开选一名存活玩家:若他是善良的,他今晚死亡。',
+  godfather: '首夜得知场上有哪些外来者。若今天有外来者死亡,今晚选一名玩家:他死亡。[外来者 -1 或 +1]',
+  cerenovus: '每晚选一名玩家和一个善良角色:他明天必须"疯狂"地证明自己是这个角色,否则可能被处决。',
+  widow: '首夜查看魔典并选一名玩家:他中毒。会有一名善良玩家得知场上有寡妇。',
+  vortox: '每晚(首夜除外)选一名玩家:他死亡。镇民的能力得到的都是假信息。每个白天若无人被处决,邪恶阵营获胜。',
+  nodashii: '每晚(首夜除外)选一名玩家:他死亡。你左右最近的两名镇民中毒。',
+  vigormortis: '每晚(首夜除外)选一名玩家:他死亡。被你杀死的爪牙保留能力,并让一名相邻镇民中毒。[外来者 -1]',
 };
-const KIND_ZH: Record<string, string> = { poisoner: '选择要下毒的玩家', monk: '选择要保护的玩家', imp: '选择今晚要杀的玩家', fortuneteller: '选择两名玩家占卜', butler: '选择你的主人', ravenkeeper: '选择一名玩家查看身份' };
+const KIND_ZH: Record<string, string> = { poisoner: '选择要下毒的玩家', monk: '选择要保护的玩家', imp: '选择今晚要杀的玩家', fortuneteller: '选择两名玩家占卜', butler: '选择你的主人', ravenkeeper: '选择一名玩家查看身份',
+  widow: '选择要下毒的玩家', godfather: '选择今晚要杀的玩家', gambler: '选一名玩家并猜他的角色', cerenovus: '选一名玩家和一个善良角色',
+  seamstress: '选两名玩家比较阵营(可以不使用)', dreamer: '选择一名玩家', moonchild: '选一名存活玩家:若他是善良的,他今晚死亡' };
 
 const SLOT_MS = Number(process.env.SLOT_MS ?? 15000); // every night slot lasts at least this long, in play or not
 const CHOOSE_MS = Number(process.env.CHOOSE_MS ?? 90000);
@@ -38,7 +51,7 @@ const tables = new Set<WebSocket>();
 let g: Game | null = null;
 let phase: 'lobby' | 'handout' | 'night' | 'day' | 'over' = 'lobby';
 let ready = new Set<number>(); // seats that have seen their role card (handout)
-const infos: { day: number; text: string }[][] = []; // delivered private info per seat
+const infos: { day: number; text: string; grim?: unknown[] }[][] = []; // delivered private info per seat
 let pubLog: string[] = [];
 let slot: { i: number; total: number; role: string } | null = null;
 // Everything the storyteller says out loud, in order. The table speaks each new seq once (TTS: web/tts.ts).
@@ -69,13 +82,18 @@ let aiRun = 0; // bumped to cancel a running AI day
 let chatLog: { name: string; text: string; kind: string }[] = [];
 
 // ---------- engine glue: night choices wait for phones ----------
-let pending: { req: ChoiceRequest; resolve: (x: number[]) => void } | null = null;
+let pending: { req: ChoiceRequest; resolve: (x: number[], roles?: string[]) => void } | null = null;
 let nightDone = true;
 let idleWaiters: (() => void)[] = [];
 const signal = () => { const w = idleWaiters; idleWaiters = []; w.forEach((f) => f()); };
+const curPending = () => pending; // a call, so TS doesn't keep `pending` narrowed to null across awaits
 const waitIdle = () => (pending || nightDone ? Promise.resolve() : new Promise<void>((r) => idleWaiters.push(r)));
 const agents: Agents = {
   choose: (_g, req) => new Promise((resolve) => { pending = { req, resolve }; signal(); }),
+  // Gambler/Cerenovus: a player and a character. Timeouts and AI seats send seats only, so the character is random.
+  chooseRole: (G, req) => new Promise((resolve) => {
+    pending = { req, resolve: (xs, rs) => resolve({ target: xs[0], role: rs?.[0] ?? G.shuffle(req.roles)[0] }) }; signal();
+  }),
 };
 
 // ---------- scripts (板子): ../scripts/*.json, picked on the table screen ----------
@@ -103,14 +121,24 @@ function infoText(e: GameEvent): string {
     : `你是恶魔。你的爪牙:${names(x.minions)}。三个可以假扮的善良身份:${x.bluffs.map(zh).join('、')}。`;
   if (e.type === 'grimoire') return '魔典:\n' + x.players.map((p: any) => `${p.seat + 1}号 ${p.name}:${zh(p.role)}${p.alive ? '' : '(死亡)'}`).join('\n');
   if (e.type === 'becomes') return `你现在是 ${zh(x.role)}。`;
+  if (e.type === 'mad') return `洗脑师选中了你:明天你必须"疯狂"地证明自己是 ${zh(x.as)},否则可能被处决。`;
+  if (e.type === 'gained') return `你获得了 ${zh(x.role)} 的能力。`;
   const i = x.info;
+  if (x.role === 'widow') return '场上有一名寡妇。';
+  if (x.role === 'pixie') return `场上有一名 ${zh(i.role)}。若你"疯狂"地证明自己是 ${zh(i.role)},他死亡时你会获得他的能力。`;
+  if (x.role === 'grandmother') return `你的孙子是 ${names(i.players)},身份是 ${zh(i.role)}。`;
+  if (x.role === 'dreamer') return `${seatName(x.targets[0])} 的身份是 ${zh(i.roles[0])} 或 ${zh(i.roles[1])}。`;
+  if (x.role === 'godfather') return i.roles.length ? `场上的外来者:${i.roles.map(zh).join('、')}。` : '场上没有外来者。';
+  if (x.role === 'oracle') return `死亡玩家中有 ${i.count} 位是邪恶的。`;
+  if (x.role === 'seamstress') return `${names(x.targets)}:${i.yes ? '属于同一阵营。' : '不属于同一阵营。'}`;
+  if (x.role === 'artist') return `你问:「${x.question}」说书人回答:${i.yes ? '是' : '否'}。`;
   if ('players' in i) return i.role === null ? '场上没有这类角色。' : `${names(i.players)} 中有一人是 ${zh(i.role)}。`;
   if ('count' in i) return x.role === 'chef' ? `场上有 ${i.count} 对相邻的邪恶玩家。` : `你的邻座中有 ${i.count} 位邪恶玩家。`;
   if ('yes' in i) return `${names(x.targets)}:${i.yes ? '其中有恶魔!' : '都不是恶魔。'}`;
   return `${seatName(x.targets[0])} 的身份是 ${zh(i.role)}。`;
 }
 
-const REASON_ZH: Record<string, string> = { 'Demon dead': '恶魔已经死亡', 'two players left': '只剩两名玩家存活', 'Saint executed': '圣徒被处决', 'Mayor: 3 alive, no execution': '只剩三人且无人被处决,镇长带领善良获胜' };
+const REASON_ZH: Record<string, string> = { 'Vortox: no execution': '涡流在场且今天无人被处决', 'Demon dead': '恶魔已经死亡', 'two players left': '只剩两名玩家存活', 'Saint executed': '圣徒被处决', 'Mayor: 3 alive, no execution': '只剩三人且无人被处决,镇长带领善良获胜' };
 /** What the storyteller says when a night step's slot opens. Every script role is called, in play or not. */
 const callOf = (step: string) => step === 'minioninfo' ? '爪牙请睁眼,确认你的恶魔。' : step === 'demoninfo' ? '恶魔请睁眼,确认你的爪牙,并查看三个伪装身份。' : `${zh(step)},请睁眼。`;
 const closeOf = (step: string) => step === 'minioninfo' ? '爪牙请闭眼。' : step === 'demoninfo' ? '恶魔请闭眼。' : `${zh(step)},请闭眼。`;
@@ -124,6 +152,8 @@ function publicLine(e: GameEvent): string | null {
     case 'virgin': return `${seatName(x.of)} 是贞洁者!${seatName(x.by)} 被立即处决。`;
     case 'vote': return `对 ${seatName(x.of)} 的投票:${x.count} 票(${x.voters.length ? names(x.voters) : '无人'})。`;
     case 'execution': return `${seatName(x.seat)} 被处决。`;
+    case 'madExecution': return `说书人判定 ${seatName(x.seat)} 没有保持"疯狂"。`;
+    case 'moonchildPick': return `${seatName(x.seat)}(月之子)选择了 ${seatName(x.target)}。`;
     case 'slayClaim': return `${seatName(x.by)} 宣布射击 ${seatName(x.target)}。`;
     case 'slayResult': return x.died ? `${seatName(x.target)} 倒下了!` : '什么也没发生。';
     case 'dayEnd': return x.executed === null ? '今天无人被处决。' : null;
@@ -142,7 +172,8 @@ const stepOf = (e: GameEvent): string | null => {
   const x = e as any;
   if (e.type === 'evilInfo') return x.demon !== undefined ? 'minioninfo' : 'demoninfo';
   if (e.type === 'info') return x.role;
-  if (e.type === 'grimoire') return 'spy';
+  if (e.type === 'grimoire') return g!.ability(g!.s.players[(e.vis as number[])[0]]); // spy or widow
+  if (e.type === 'mad') return 'cerenovus';
   return null;
 };
 const delivered = new Set<number>();
@@ -152,7 +183,8 @@ function deliver(step: string | null): number[] {
     if (delivered.has(e.seq) || !Array.isArray(e.vis)) continue;
     if (step === null ? e.type !== 'becomes' : stepOf(e) !== step) continue;
     delivered.add(e.seq);
-    for (const s of e.vis) { infos[s].push({ day: g!.s.day, text: infoText(e) }); seats.push(s); }
+    const grim = e.type === 'grimoire' ? (e as any).players.map((p: any) => ({ seat: p.seat, name: p.name, role: zh(p.role), team: TEAM_ZH[ROLES[p.role].team], alive: p.alive, poisoned: p.poisoned, drunk: p.role === 'drunk' })) : undefined;
+    for (const s of e.vis) { infos[s].push({ day: g!.s.day, text: infoText(e), ...(grim && { grim }) }); seats.push(s); }
   }
   return seats;
 }
@@ -171,11 +203,11 @@ async function runNight() {
     broadcast();
     const started = Date.now(); // before waitIdle: slow storyteller calls eat into the slot instead of lengthening it
     await waitIdle();
-    if (pending && pending.req.kind === step) {
-      const p = pending;
+    // A step can ask more than once (Ravenkeeper, a gained ability). Demons all ask with kind 'imp'.
+    for (let p = curPending(); p && (p.req.kind === step || G.ability(G.s.players[p.req.seat]) === step); p = curPending()) {
       const engineRes = p.resolve;
       const rand = () => G.shuffle(p.req.options.filter((o) => G.s.players[o].alive)).slice(0, p.req.count);
-      let picked: number[];
+      let picked: number[], roles: string[] | undefined;
       if (brain && members[p.req.seat]?.ai) { // AI seat: decide inside the same fixed slot; slow answers fall back to random so slot length never leaks
         picked = await Promise.race([brain.choose(G, p.req).catch(() => rand()), sleep(Math.max(1000, SLOT_MS * 0.85)).then(rand)]);
         pending = null;
@@ -184,12 +216,12 @@ async function runNight() {
         prompt.set(p.req.seat, { type: 'choose', req: p.req });
         broadcast();
         picked = await new Promise<number[]>((res) => {
-          const t = setTimeout(() => res(rand()), CHOOSE_MS);
-          p.resolve = (x) => { clearTimeout(t); res(x); };
+          const t = setTimeout(() => res(p.req.optional ? [] : rand()), CHOOSE_MS);
+          p.resolve = (x, rs) => { clearTimeout(t); roles = rs; res(x); };
         });
         pending = null; prompt.delete(p.req.seat);
       }
-      engineRes(picked);
+      engineRes(picked, roles);
       await waitIdle();
     }
     wake(deliver(step));
@@ -200,7 +232,7 @@ async function runNight() {
     broadcast();
   }
   await waitIdle();
-  while (pending) { const p = pending; pending = null; p.resolve(G.shuffle(p.req.options).slice(0, p.req.count)); await waitIdle(); }
+  for (let p = curPending(); p; p = curPending()) { pending = null; p.resolve(G.shuffle(p.req.options).slice(0, p.req.count)); await waitIdle(); }
   wake(deliver(null));
   slot = null; awake = new Set(); // phones keep showing new info via history
   flushPublic();
@@ -261,6 +293,7 @@ async function runDay() {
   const G = g!, id = ++aiRun;
   const live = () => id === aiRun && g === G && phase === 'day' && !G.s.winner;
   stage = 'talk';
+  moonchildPrompts(G);
   const dawn = [...G.s.log].reverse().find((e) => e.type === 'dawn') as any;
   const n = G.s.players.length;
   const start = dawn?.deaths?.length ? dawn.deaths[0] + 1 : 0; // start after last night's first death, else seat 1
@@ -298,10 +331,32 @@ async function runDay() {
   }
 }
 
+/** Moonchild who died last night: publicly pick a living player today (AI seats pick at random). Unpicked ones are asked at night. */
+function moonchildPrompts(G: Game) {
+  for (const m of G.s.moonchild.filter((x) => x.target === null)) {
+    const options = G.alive.map((p) => p.seat).filter((x) => x !== m.seat);
+    if (!options.length) continue;
+    if (members[m.seat]?.ai) { G.moonchildPick(m.seat, G.shuffle(options)[0]); flushPublic(); continue; }
+    prompt.set(m.seat, { type: 'choose', req: { seat: m.seat, kind: 'moonchild', count: 1, options } });
+    buzz.set(m.seat, (buzz.get(m.seat) ?? 0) + 1);
+  }
+}
+
+/** Before the day ends, the storyteller rules on every mad player from today's transcript. No judge (no key): nobody broke it. */
+async function judgeMadness(G: Game) {
+  const ms = G.madToday();
+  if (!ms.length) return;
+  const rulings = await Promise.all(ms.map((m) => (judgeAi ? judgeAi.madness(G, m, heard).catch(() => null) : Promise.resolve(null))));
+  for (let i = 0; i < ms.length && !G.s.dayOver; i++) await G.madVerdict(ms[i].seat, !!rulings[i]?.broke);
+}
+
 function endDayNow() {
   aiRun++; turnDone?.(); speaking = null;
   return act(async () => {
-    await g!.endDay(); flushPublic();
+    for (const [s, x] of prompt) if (x.req.kind === 'moonchild') prompt.delete(s);
+    await judgeMadness(g!);
+    if (!g!.s.winner) await g!.endDay();
+    flushPublic();
     if (!g!.s.winner) { phase = 'night'; broadcast(); runNight().catch(console.error); brain?.summarize(g!).catch(console.error); }
   });
 }
@@ -345,11 +400,18 @@ function onPhone(m: Member, msg: any) {
   const G = g;
   const mySeat = members.indexOf(m);
   if (!G) return;
-  if (msg.t === 'choose' && pending && pending.req.seat === mySeat) {
-    const { req } = pending;
-    const xs: number[] = msg.seats;
-    if (!Array.isArray(xs) || xs.length !== req.count || new Set(xs).size !== xs.length || !xs.every((x) => req.options.includes(x))) { toasts.set(mySeat, '选择不合法'); return broadcast(); }
-    const p = pending; pending = null; p.resolve(xs);
+  const day = prompt.get(mySeat)?.req.kind === 'moonchild' && !pending ? prompt.get(mySeat)!.req : null;
+  if (msg.t === 'choose' && ((pending && pending.req.seat === mySeat) || day)) {
+    const req = day ?? pending!.req;
+    const xs: number[] = msg.seats, rs: string[] = Array.isArray(msg.roles) ? msg.roles : [];
+    const skip = req.optional && Array.isArray(xs) && xs.length === 0;
+    const bad = !Array.isArray(xs) || (!skip && (xs.length !== req.count || new Set(xs).size !== xs.length || !xs.every((x) => req.options.includes(x))))
+      || (req.roles && !skip && (rs.length !== 1 || !req.roles.includes(rs[0])));
+    if (bad) { toasts.set(mySeat, '选择不合法'); return broadcast(); }
+    if (day) { prompt.delete(mySeat); return act(async () => G.moonchildPick(mySeat, xs[0]), mySeat); }
+    const p = pending!; pending = null; p.resolve(xs, req.roles ? rs : undefined);
+  } else if (msg.t === 'ask' && phase === 'day' && typeof msg.text === 'string' && msg.text.trim()) { // Artist
+    act(async () => { if ((await G.artistAsk(mySeat, msg.text.trim().slice(0, 200))) !== null) wake(deliver('artist')); }, mySeat);
   } else if (msg.t === 'ready' && phase === 'handout') {
     ready.add(mySeat); maybeBegin();
   } else if (msg.t === 'done' && speaking?.seat === mySeat) {
@@ -412,7 +474,12 @@ function snapPhone(m: Member) {
     alive: me.alive, ghostVote: me.ghostVote, ready: ready.has(seat),
     players: P.map((p) => ({ seat: p.seat, name: p.name, alive: p.alive })),
     awake: isAwake, buzz: buzz.get(seat) ?? 0, infos: infos[seat],
-    prompt: pr ? { kind: pr.req.kind, title: KIND_ZH[pr.req.kind], count: pr.req.count, options: pr.req.options } : null,
+    prompt: pr ? {
+      kind: pr.req.kind, title: KIND_ZH[pr.req.kind] ?? '请选择', count: pr.req.count, options: pr.req.options, optional: !!pr.req.optional,
+      roles: pr.req.roles?.map((id) => ({ id, zh: zh(id), team: TEAM_ZH[ROLES[id].team] })), roleCount: pr.req.roles ? 1 : 0,
+    } : null,
+    mad: madNotice(g, seat),
+    canAsk: phase === 'day' && me.alive && g.ability(me) === 'artist' && !g.s.spent.includes(`artist:${seat}`),
     vote: vote ? { by: vote.by, of: vote.of, canVote: vote.eligible.includes(seat), mine: vote.hands.get(seat) ?? null, endsAt: vote.endsAt } : null,
     speaking: speaking ? { seat: speaking.seat, endsAt: speaking.endsAt, mine: speaking.seat === seat } : null, stage,
     canNominate: phase === 'day' && stage === 'nominate' && me.alive && !vote && !g.s.nominators.includes(seat) && !g.s.dayOver,
@@ -423,6 +490,11 @@ function snapPhone(m: Member) {
   });
   toasts.delete(seat);
   return base;
+}
+/** What this seat must be mad about today (Cerenovus, or the Pixie's Townsfolk). The Mutant knows its own rule. */
+function madNotice(G: Game, seat: number) {
+  const m = G.madToday().find((x) => x.seat === seat && x.kind !== 'mutant');
+  return m ? { role: zh(m.as), why: zh(m.kind) } : null;
 }
 function snapTable() {
   return { t: 'state', phase, voice, stage, speaking: speaking && g ? { seat: speaking.seat, name: seatName(speaking.seat), endsAt: speaking.endsAt } : null, scripts, script: scriptId, ready: { done: ready.size, total: members.length }, roster: members.map((x) => x.name), ai: members.map((x) => !!x.ai), canAi: !!makeBrain, chat: chatLog.slice(-40), pubLog, slot, day: g?.s.day ?? 0,
