@@ -1,65 +1,167 @@
-<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<!doctype html><html lang="zh"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0a090c"><meta name="apple-mobile-web-app-capable" content="yes">
 <title>血染钟楼</title>
 <style>
-:root{--bg:#14110f;--fg:#eadfce;--mut:#8c8070;--acc:#b3261e;--card:#221d19}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.5 -apple-system,"PingFang SC",sans-serif;min-height:100vh}
-main{padding:16px;max-width:480px;margin:auto}h1,h2{margin:.3em 0}
-button,input{font:inherit;border-radius:10px;border:1px solid #4a3f35;background:var(--card);color:var(--fg);padding:12px 14px}
-button.p{background:var(--acc);border-color:var(--acc);color:#fff}button:disabled{opacity:.4}
-.card{background:var(--card);border-radius:14px;padding:14px;margin:12px 0}.mut{color:var(--mut);font-size:14px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.grid button.sel{background:var(--acc);border-color:var(--acc)}
-.dead{opacity:.45;text-decoration:line-through}
-body.sleep{background:#000}body.sleep main>*{display:none}body.sleep #night{display:block}
-body.awake{background:#1c1505}
-@keyframes pulse{0%,100%{background:#1c1505}50%{background:#7a5200}}body.pulse{animation:pulse .5s 6}
-#night{text-align:center;margin-top:30vh;color:#3a3a3a}
+:root{--bg:#0a090c;--fg:#ece2d0;--mut:#8b8275;--dim:#4a4540;--line:#2a252a;--blood:#b3262e;--blood2:#e0434c;--gold:#c9a45c;--card:#141217;--card2:#1b181e;
+ --serif:"Songti SC","STSong","Noto Serif SC","Source Han Serif SC",serif;--sans:-apple-system,"PingFang SC","Noto Sans SC",sans-serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--fg);font:16px/1.55 var(--sans)}
+body{background:radial-gradient(120% 70% at 50% -10%,#2a1216 0%,transparent 60%),var(--bg);min-height:100vh;min-height:100dvh;transition:background-color .8s}
+main{padding:calc(14px + env(safe-area-inset-top)) 16px calc(100px + env(safe-area-inset-bottom));max-width:480px;margin:auto}
+h1,h2,h3,.serif{font-family:var(--serif);font-weight:700;letter-spacing:.04em;margin:0}
+.mut{color:var(--mut);font-size:14px}.gold{color:var(--gold)}
+button,input{font:inherit;color:var(--fg);border-radius:12px;border:1px solid var(--line);background:var(--card2);padding:13px 16px;outline:none}
+button{cursor:pointer;transition:transform .12s,background .2s,border-color .2s}button:active{transform:scale(.97)}button:disabled{opacity:.35}
+.btn{display:block;width:100%;font-family:var(--serif);font-size:18px;letter-spacing:.2em;background:linear-gradient(#c22d36,#8e1a21);border-color:#d4454d;color:#fff;box-shadow:0 6px 24px #b3262e44}
+.ghost{background:transparent;border-color:var(--line);color:var(--mut)}
+input{width:100%;background:#0f0d11;font-size:18px;text-align:center;letter-spacing:.1em}input:focus{border-color:var(--gold)}
+.card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:16px;padding:16px;margin:14px 0}
+.card>h3{font-size:17px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:baseline}
+.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.seat{display:inline-grid;place-items:center;min-width:34px;height:34px;padding:0 8px;border-radius:17px;border:1px solid var(--gold);color:var(--gold);font-family:var(--serif);font-weight:700}
+.phase{font-family:var(--serif);color:var(--mut);letter-spacing:.2em;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{display:flex;align-items:center;gap:10px;text-align:left;padding:12px;min-height:54px}
+.tile .n{flex:none;width:28px;height:28px;border-radius:14px;display:grid;place-items:center;background:#0b0a0d;border:1px solid var(--dim);font-size:13px;color:var(--mut)}
+.tile .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tile.sel{border-color:var(--blood2);background:#3a1216;box-shadow:0 0 0 1px var(--blood2) inset,0 0 18px #e0434c33}.tile.sel .n{border-color:var(--blood2);color:#fff;background:var(--blood)}
+.tile.dead .nm{color:var(--dim);text-decoration:line-through}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{font-size:14px;padding:4px 10px;border-radius:999px;background:#0f0d11;border:1px solid var(--line)}
+.chip.dead{color:var(--dim);text-decoration:line-through}.chip.me{border-color:var(--gold);color:var(--gold)}
 pre{white-space:pre-wrap;margin:0;font:inherit}
-</style></head><body><main id="app"></main>
+details summary{cursor:pointer;color:var(--mut);font-size:14px;list-style:none}details summary::before{content:"▸ "}details[open] summary::before{content:"▾ "}
+.log div{font-size:14px;color:var(--mut);padding:5px 0;border-bottom:1px solid #1d1a1f}
+.info{border-color:#5a4a2a;background:linear-gradient(180deg,#1f1a12,#141217)}.info pre{font-family:var(--serif);font-size:19px;line-height:1.7}
+.ring{font-family:var(--serif);font-size:64px;font-weight:800;text-align:center;line-height:1;margin:10px 0 2px}
+.bar{height:3px;background:#2a252a;border-radius:2px;overflow:hidden;margin:10px 0}.bar i{display:block;height:100%;background:var(--blood2);transition:width 1s linear}
+.vote2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.vote2 button{padding:22px 0;font-family:var(--serif);font-size:20px}
+.vote2 .up.sel{background:var(--blood);border-color:var(--blood2);color:#fff;box-shadow:0 0 24px #e0434c55}.vote2 .dn.sel{border-color:var(--mut);background:#26222a}
+.sticky{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 35%);z-index:5}.sticky>*{max-width:448px;margin:auto}
+/* role card */
+.role{perspective:1200px;margin:14px 0}.role .in{position:relative;height:84px;transition:transform .7s cubic-bezier(.3,1.4,.5,1);transform-style:preserve-3d}
+.role.on .in{transform:rotateY(180deg)}.role .f,.role .b{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:16px;border:1px solid var(--line);display:flex;align-items:center;padding:0 18px;gap:14px}
+.role .f{background:repeating-linear-gradient(45deg,#16131a 0 8px,#121015 8px 16px);color:var(--mut);justify-content:center;font-family:var(--serif);letter-spacing:.3em}
+.role .b{transform:rotateY(180deg);background:var(--card2)}
+.sig{flex:none;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-family:var(--serif);font-size:24px;font-weight:800;border:2px solid currentColor;box-shadow:0 0 18px -4px currentColor inset}
+.t-镇民{color:#7fa8e6}.t-外来者{color:#5fc2b2}.t-爪牙{color:#e2774f}.t-恶魔{color:#e0434c}
+/* handout overlay */
+#hand{position:fixed;inset:0;z-index:20;display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px;background:radial-gradient(80% 60% at 50% 40%,#22101399,#000e),#000;backdrop-filter:blur(6px)}
+#hand.show{display:flex;animation:fade .5s}
+.big{perspective:1400px;width:min(78vw,330px,46vh);aspect-ratio:5/7;cursor:pointer}
+.big .in{position:relative;width:100%;height:100%;transition:transform 1s cubic-bezier(.25,1.3,.45,1);transform-style:preserve-3d}.big.on .in{transform:rotateY(180deg)}
+.big .f,.big .b{position:absolute;inset:0;border-radius:22px;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:26px;border:1px solid #5a4a2a}
+.big .f{background:radial-gradient(circle at 50% 45%,#2b1418,#0d0b0f 70%);box-shadow:0 30px 80px #000,0 0 0 8px #0d0b0f inset,0 0 0 9px #3a2e1c inset}
+.big .f .emb{width:46%;aspect-ratio:1;border-radius:50%;border:1px solid var(--gold);display:grid;place-items:center;font-family:var(--serif);font-size:48px;color:var(--gold);box-shadow:0 0 40px #c9a45c33;animation:breathe 3s ease-in-out infinite}
+.big .b{transform:rotateY(180deg);background:radial-gradient(circle at 50% 30%,#1f1b22,#0d0b0f 75%);box-shadow:0 30px 80px #000,0 0 0 8px #0d0b0f inset,0 0 0 9px #3a2e1c inset}
+.big .b .sig{width:96px;height:96px;font-size:44px;margin-bottom:14px}
+.big .b h2{font-size:34px;margin-bottom:4px}.big .b p{font-size:15px;color:#cbbfae;line-height:1.7;margin:14px 0 0}
+#hand .hint{margin-top:22px;font-family:var(--serif);letter-spacing:.3em;color:var(--mut);min-height:52px}
+#hand .btn{width:min(78vw,330px,46vh);margin-top:18px;opacity:0;pointer-events:none;transition:opacity .6s .6s}#hand.on .btn{opacity:1;pointer-events:auto}
+/* night */
+body.sleep{background:#000}body.sleep main{display:none}
+#night{display:none;position:fixed;inset:0;flex-direction:column;align-items:center;justify-content:center;color:#24212a;font-family:var(--serif);letter-spacing:.4em;text-align:center}
+body.sleep #night{display:flex}
+.moon{width:70px;height:70px;border-radius:50%;box-shadow:-14px 6px 0 0 #1c1a22;transform:rotate(-20deg);margin-bottom:28px;opacity:.9}
+body.awake{background:radial-gradient(90% 60% at 50% 0%,#3b2608 0%,transparent 70%),#0c0a08}
+.wake{text-align:center;margin:10px 0 4px;animation:rise .6s}.wake h2{font-size:30px;color:#f0c46a;text-shadow:0 0 24px #f0c46a66}
+body.pulse::after{content:"";position:fixed;inset:0;pointer-events:none;background:#c9a45c;animation:flash .5s 4}
+/* sheet + toast */
+#sheet{position:fixed;inset:0;z-index:30;display:none;align-items:flex-end;background:#000a}#sheet.show{display:flex;animation:fade .2s}
+#sheet>div{width:100%;max-width:480px;margin:auto auto 0;background:#151317;border-top:1px solid var(--line);border-radius:22px 22px 0 0;padding:22px 18px calc(18px + env(safe-area-inset-bottom));animation:up .25s}
+#sheet h3{font-size:22px;text-align:center;margin-bottom:18px}#sheet .row{display:grid;grid-template-columns:1fr 2fr;gap:10px}
+#toast{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top));transform:translate(-50%,-150%);visibility:hidden;z-index:40;background:#2a1418;border:1px solid var(--blood);padding:10px 18px;border-radius:12px;transition:transform .3s;max-width:90vw}#toast.show{transform:translate(-50%,0);visibility:visible}
+.hero{text-align:center;padding-top:14vh}.hero h1{font-size:54px;letter-spacing:.18em;color:#f3e6d0;text-shadow:0 0 30px #b3262e88,0 2px 0 #5a0f14}
+.hero .sub{font-family:var(--serif);color:var(--gold);letter-spacing:.6em;margin:8px 0 48px;font-size:14px}
+.drop{width:14px;height:20px;margin:0 auto 18px;background:var(--blood2);border-radius:50% 50% 50% 50%/60% 60% 40% 40%;transform:rotate(0);box-shadow:0 0 20px var(--blood2);animation:breathe 2.4s infinite}
+.win{text-align:center;padding:26px 0}.win h1{font-size:40px}.win.good h1{color:#9ec3ff;text-shadow:0 0 30px #7fa8e688}.win.evil h1{color:var(--blood2);text-shadow:0 0 30px #e0434c88}
+@keyframes fade{from{opacity:0}}@keyframes up{from{transform:translateY(100%)}}@keyframes rise{from{opacity:0;transform:translateY(12px)}}
+@keyframes breathe{50%{opacity:.6;transform:scale(.96)}}@keyframes flash{50%{opacity:.18}0%,100%{opacity:0}}
+</style></head><body>
+<main id="app"></main>
+<div id="night"><div class="moon"></div>夜 幕 降 临<br><small style="letter-spacing:.2em;margin-top:14px">请闭眼 · 屏幕朝下</small></div>
+<div id="hand"></div><div id="sheet"></div><div id="toast"></div>
 <script>
-const $=document.getElementById('app');let S=null,ws,sel=[],reveal=false,lastBuzz=0,errMsg='';
-const tok=localStorage.botcToken;
-// iOS can't vibrate: wake cue = soft beep (audio unlocked by any tap) + screen pulse + vibrate where supported
+const $=id=>document.getElementById(id),app=$('app');let S=null,ws,sel=[],lastBuzz=0,errMsg='',lastH='',sheetFn=null;
+// iOS can't vibrate: wake cue = soft chime (audio unlocked by any tap) + screen flash + vibrate where supported
 let AC=null;const sound=()=>localStorage.botcMute!=='1';
 function unlock(){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();AC.resume()}catch{}}
-document.addEventListener('touchstart',unlock);document.addEventListener('click',unlock);
-function cue(){navigator.vibrate&&navigator.vibrate([400,150,400,150,400]);
- document.body.classList.add('pulse');setTimeout(()=>document.body.classList.remove('pulse'),3200);
- if(!AC||!sound())return;[660,880,660].forEach((f,i)=>{const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;g.gain.value=.08;o.connect(g);g.connect(AC.destination);const t=AC.currentTime+i*.25;o.start(t);o.stop(t+.15)})}
+document.addEventListener('touchstart',unlock,{passive:true});document.addEventListener('click',unlock);
+function cue(){navigator.vibrate&&navigator.vibrate([300,120,300]);
+ document.body.classList.add('pulse');setTimeout(()=>document.body.classList.remove('pulse'),2200);
+ if(!AC||!sound())return;[523,784,1047].forEach((f,i)=>{const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+i*.18;o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.07,t+.03);g.gain.exponentialRampToValueAtTime(.001,t+.9);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+1)})}
 function connect(){ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);
- ws.onopen=()=>{if(tok||localStorage.botcName)ws.send(JSON.stringify({t:'join',token:localStorage.botcToken,name:localStorage.botcName}))};
+ ws.onopen=()=>{if(localStorage.botcToken||localStorage.botcName)ws.send(JSON.stringify({t:'join',token:localStorage.botcToken,name:localStorage.botcName}))};
  ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.t==='token')localStorage.botcToken=m.token;
-  else if(m.t==='error'){errMsg=m.msg;delete localStorage.botcName;S=null;render()}
-  else{S=m;if(m.buzz&&m.buzz!==lastBuzz){lastBuzz=m.buzz;cue()}
-   if(m.toast)alert(m.toast);render()}};
+  else if(m.t==='error'){errMsg=m.msg;delete localStorage.botcName;delete localStorage.botcToken;S=null;render()}
+  else{S=m;if(m.buzz&&m.buzz!==lastBuzz){if(lastBuzz||m.awake)cue();lastBuzz=m.buzz}if(m.toast)toast(m.toast);render()}};
  ws.onclose=()=>setTimeout(connect,1000)}
 connect();
-const send=o=>ws.send(JSON.stringify(o));
-try{navigator.wakeLock&&document.addEventListener('click',()=>navigator.wakeLock.request('screen').catch(()=>{}),{once:true})}catch{}
-const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-const nm=p=>`${p.seat+1}号 ${esc(p.name)}`;
+const send=o=>ws&&ws.readyState===1&&ws.send(JSON.stringify(o));
+let lock=null;const wl=()=>{try{!lock&&navigator.wakeLock&&navigator.wakeLock.request('screen').then(l=>{lock=l;l.onrelease=()=>lock=null}).catch(()=>{})}catch{}};
+document.addEventListener('click',wl);document.addEventListener('visibilitychange',()=>document.visibilityState==='visible'&&wl());
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const P=i=>S.players[i],nm=p=>`${p.seat+1}号 ${esc(p.name)}`;
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),2600)}
+function ask(title,ok,fn){sheetFn=fn;$('sheet').innerHTML=`<div><h3>${title}</h3><div class=row><button class=ghost onclick="closeSheet()">取消</button><button class=btn onclick="sheetFn&&sheetFn();closeSheet()">${ok}</button></div></div>`;$('sheet').classList.add('show')}
+function closeSheet(){$('sheet').classList.remove('show');sheetFn=null}
+$('sheet').onclick=e=>{if(e.target.id==='sheet')closeSheet()};
 window.pick=i=>{const k=S.prompt.count;sel=sel.includes(i)?sel.filter(x=>x!==i):[...sel,i].slice(-k);render()};
+window.nominate=s=>ask(`提名 ${nm(P(s))}?`,'提名',()=>send({t:'nominate',of:s}));
+window.slay=s=>ask(`射击 ${nm(P(s))}?<div class=mut style="margin-top:6px">猎手能力整局只能用一次</div>`,'射击',()=>send({t:'slay',target:s}));
+const sig=r=>`<div class="sig t-${r.team}">${esc(r.zh[0])}</div>`;
+const roleKey=()=>S.role?S.role.id+'|'+S.roster.join(','):'';
+// role handout: full-screen card, tap to flip, confirm. Shown once per role per game; never while asleep.
+function handout(){const h=$('hand'),r=S&&S.role;
+ const want=r&&S.phase!=='over'&&!(S.phase==='night'&&!S.awake)&&localStorage.botcSeen!==roleKey();
+ if(!want){h.className='';h.innerHTML='';return}
+ if(h.dataset.k===roleKey()&&h.innerHTML)return;h.dataset.k=roleKey();
+ h.innerHTML=`<div class=big onclick="this.classList.add('on');$('hand').classList.add('on');$('hand').querySelector('.hint').textContent='请记住你的身份'"><div class=in>
+  <div class=f><div class=emb>?</div><div class=serif style="margin-top:26px;letter-spacing:.4em;color:var(--mut)">${S.me.seat+1} 号 · ${esc(S.me.name)}</div></div>
+  <div class=b>${sig(r)}<h2>${esc(r.zh)}</h2><div class="t-${r.team} serif" style="letter-spacing:.3em">${esc(r.team)}</div><p>${esc(r.ability||'')}</p></div></div></div>
+  <div class=hint>轻触翻开你的身份</div><button class=btn onclick="seen()">我记住了</button>`;
+ h.className='show'}
+window.seen=()=>{localStorage.botcSeen=roleKey();send({t:'ready'});$('hand').className='';$('hand').innerHTML='';render()};
 function render(){
- document.body.className='';
+ if(S&&!S.prompt)sel=[];
+ handout();
+ let cls='',h='';
  if(!S||!S.me||(S.phase==='lobby'&&!localStorage.botcName&&!localStorage.botcToken)){
-  $.innerHTML=`<h1>🩸 血染钟楼</h1><p class="mut">${errMsg}</p><input id=n maxlength=8 placeholder="你的名字"> <button class=p onclick="localStorage.botcName=n.value.trim();connect2()">加入</button>`;return}
- if(S.phase==='lobby'){$.innerHTML=`<h1>等待开始</h1><p class="mut">你是 ${S.me.seat+1} 号:${esc(S.me.name)}。等主持人点"开始"。</p><div class=card><button onclick="unlock();cue()">🔔 测试提醒</button> <label class=mut><input type=checkbox ${sound()?'checked':''} onchange="localStorage.botcMute=this.checked?'0':'1'"> 提示音</label><p class=mut>夜里轮到你时,手机会震动(iPhone 不支持震动,会响一声轻提示音并闪屏)。点一下"测试提醒"解锁声音;安静环境可戴一只耳机。</p></div><div class=card>${S.roster.map((x,i)=>`<div>${i+1}. ${esc(x)}</div>`).join('')}</div>`;return}
- const r=S.role;
- const night=S.phase==='night';
- if(night&&!S.awake){document.body.className='sleep';$.innerHTML='<div id=night>夜晚<br>请闭眼,手机扣在桌上</div>';return}
- let h='';
- if(night&&S.awake){document.body.className='awake';h+=`<h2>🌙 轮到你了</h2>`}
- h+=`<div class=card><button id=rv ontouchstart="reveal=true;render()" ontouchend="reveal=false;render()" onmousedown="reveal=true;render()" onmouseup="reveal=false;render()">${reveal?'':'按住查看身份'}</button>${reveal?`<h2>${r.zh} <span class=mut>${r.team}</span></h2><div class=mut>${r.ability}</div>`:''}</div>`;
- if(!S.alive)h+='<p class=mut>你已死亡(仍可发言;若还有幽灵票,可投一次票)。</p>';
- if(S.prompt){const p=S.prompt;h+=`<div class=card><h3>${p.title}(选 ${p.count} 人)</h3><div class=grid>${p.options.map(i=>`<button class="${sel.includes(i)?'sel':''}" onclick="pick(${i})">${nm(S.players[i])}${S.players[i].alive?'':' ✝'}</button>`).join('')}</div><p><button class=p ${sel.length===p.count?'':'disabled'} onclick="send({t:'choose',seats:sel});sel=[]">确认</button></p></div>`}
- if(S.infos.length&&(S.awake||!night)){const last=S.infos[S.infos.length-1];h+=`<div class=card><b>你得到的信息</b>${S.infos.slice().reverse().map(x=>`<pre class=mut>${esc(x.text)}</pre>`).join('<hr>')}</div>`}
- if(S.vote){const v=S.vote;h+=`<div class=card><h3>投票:处决 ${nm(S.players[v.of])}?</h3><p class=mut>${nm(S.players[v.by])} 提名。</p>${v.canVote?`<div class=grid><button class="${v.mine===true?'sel':''}" onclick="send({t:'hand',up:true})">✋ 举手</button><button class="${v.mine===false?'sel':''}" onclick="send({t:'hand',up:false})">放下</button></div>`:'<p class=mut>你没有投票权。</p>'}</div>`}
- if(S.phase==='day'&&!S.vote){
-  if(S.canNominate)h+=`<div class=card><b>提名</b><div class=grid>${S.players.filter(p=>!S.nominees.includes(p.seat)).map(p=>`<button onclick="if(confirm('提名 ${p.seat+1}号?'))send({t:'nominate',of:${p.seat}})">${nm(p)}</button>`).join('')}</div></div>`;
-  if(S.canSlay)h+=`<div class=card><b>猎手射击(整局一次)</b><div class=grid>${S.players.filter(p=>p.alive).map(p=>`<button onclick="if(confirm('射击 ${p.seat+1}号?'))send({t:'slay',target:${p.seat}})">${nm(p)}</button>`).join('')}</div></div>`}
- if(S.phase==='over')h+=`<h2>${S.winner==='good'?'善良阵营获胜':'邪恶阵营获胜'}</h2>`;
- h+=`<div class=card><b>玩家</b><div>${S.players.map(p=>`<span class="${p.alive?'':'dead'}">${nm(p)}</span>`).join(' · ')}</div></div>`;
- h+=`<div class=card><b>公开记录</b>${S.pubLog.slice(-12).reverse().map(l=>`<div class=mut>${esc(l)}</div>`).join('')}</div>`;
- $.innerHTML=h}
-function connect2(){errMsg='';if(ws.readyState===1)ws.send(JSON.stringify({t:'join',name:localStorage.botcName}))}
+  h=`<div class=hero><div class=drop></div><h1>血染钟楼</h1><div class=sub>AI 说书人</div>
+  <input id=n maxlength=8 placeholder="你的名字" value="${esc(localStorage.botcLast||'')}" onkeydown="event.key==='Enter'&&join()"><p class=mut style="color:var(--blood2);min-height:1.5em">${esc(errMsg)}</p><button class=btn onclick="join()">入 座</button></div>`;
+ }else if(S.phase==='lobby'){delete localStorage.botcSeen;
+  h=`<div class=hero style="padding-top:8vh"><div class=mut>你的座位</div><div class=ring>${S.me.seat+1}</div><h2>${esc(S.me.name)}</h2><p class=mut>等待主持人开始游戏</p></div>
+  <div class=card><h3>入座玩家 <span class=mut>${S.roster.length} / 15</span></h3><div class=chips>${S.roster.map((x,i)=>`<span class="chip ${i===S.me.seat?'me':''}">${i+1} ${esc(x)}</span>`).join('')}</div></div>
+  <div class=card><h3>夜间提醒</h3><p class=mut style="margin:0 0 12px">轮到你时手机会轻响并闪光(iPhone 无震动)。先点一下测试来解锁声音,并关闭静音模式。</p>
+  <div class=grid><button onclick="unlock();cue()">🔔 测试提醒</button><button onclick="localStorage.botcMute=sound()?'1':'0';render()">${sound()?'🔊 提示音开':'🔇 提示音关'}</button></div></div>`;
+ }else if(S.phase==='night'&&!S.awake){cls='sleep';
+ }else{
+  const r=S.role,night=S.phase==='night';
+  if(night)cls='awake';
+  h+=`<div class=top><span class=seat>${S.me.seat+1}</span><span class=phase>${night?'夜 晚':S.phase==='day'?'白 天':S.phase==='handout'?'发 身 份':'终 局'}</span><span class=mut>${esc(S.me.name)}</span></div>`;
+  if(night)h+=`<div class=wake><h2>你被唤醒了</h2><div class=mut>${S.prompt?'请做出选择':'请查看你的信息'}</div></div>`;
+  if(S.phase==='handout'&&localStorage.botcSeen===roleKey())h+=`<div class=hero style="padding-top:6vh"><div class=drop></div><h2>等待其他玩家查看身份</h2><p class=mut>所有人确认后,夜晚降临。</p></div>`;
+  if(S.phase==='over')h+=`<div class="win ${S.winner}"><h1>${S.winner==='good'?'善良阵营获胜':'邪恶阵营获胜'}</h1></div>`;
+  if(r)h+=`<div class=role onclick="this.classList.toggle('on')"><div class=in><div class=f>轻触查看身份</div><div class=b>${sig(r)}<div><div class=serif style="font-size:20px">${esc(r.zh)} <span class="t-${r.team}" style="font-size:13px">${esc(r.team)}</span></div><div class=mut style="font-size:12.5px;line-height:1.45">${esc(r.ability||'')}</div></div></div></div></div>`;
+  if(!S.alive&&S.phase!=='over')h+=`<p class=mut style="text-align:center">☠ 你已死亡。仍可发言${S.ghostVote?',还剩一次幽灵票':',幽灵票已用'}。</p>`;
+  if(S.prompt){const p=S.prompt;h+=`<div class=card><h3>${esc(p.title)}<span class=mut>选 ${p.count} 人 · ${sel.length}/${p.count}</span></h3><div class=grid>${p.options.map(i=>`<button class="tile ${sel.includes(i)?'sel':''} ${P(i).alive?'':'dead'}" onclick="pick(${i})"><span class=n>${i+1}</span><span class=nm>${esc(P(i).name)}</span></button>`).join('')}</div></div>
+   <div class=sticky><button class=btn ${sel.length===p.count?'':'disabled'} onclick="send({t:'choose',seats:sel});sel=[]">确 认</button></div>`}
+  if(S.vote){const v=S.vote;h+=`<div class=card style="border-color:#5a1a1f"><h3>投票处决<span class=mut>${nm(P(v.by))} 提名</span></h3><div class=ring style="font-size:44px">${v.of+1}号</div><div style="text-align:center" class=serif>${esc(P(v.of).name)}</div><div class=bar><i id=vbar></i></div>
+   ${v.canVote?`<div class=vote2><button class="up ${v.mine===true?'sel':''}" onclick="send({t:'hand',up:true})">✋ 举手</button><button class="dn ${v.mine===false?'sel':''}" onclick="send({t:'hand',up:false})">不投</button></div>${!S.alive?'<p class=mut style="text-align:center;margin:10px 0 0">举手将用掉你的幽灵票</p>':''}`:'<p class=mut style="text-align:center">你没有投票权</p>'}</div>`}
+  if(S.infos&&S.infos.length&&(S.awake||!night)){const xs=S.infos.slice().reverse();
+   h+=`<div class="card info"><h3>${night?'说书人告诉你':'你得到的信息'}<span class=mut>${xs.length>1?'最新':''}</span></h3><pre>${esc(xs[0].text)}</pre>${xs.length>1?`<details style="margin-top:12px"><summary>更早的信息(${xs.length-1})</summary>${xs.slice(1).map(x=>`<pre class=mut style="margin-top:10px">${esc(x.text)}</pre>`).join('')}</details>`:''}</div>`}
+  if(S.phase==='day'&&!S.vote){
+   if(S.canNominate)h+=`<div class=card><h3>提名<span class=mut>每天一次</span></h3><div class=grid>${S.players.filter(p=>!S.nominees.includes(p.seat)).map(p=>`<button class="tile ${p.alive?'':'dead'}" onclick="nominate(${p.seat})"><span class=n>${p.seat+1}</span><span class=nm>${esc(p.name)}</span></button>`).join('')}</div></div>`;
+   if(S.canSlay)h+=`<div class=card><h3>猎手射击<span class=mut>整局一次</span></h3><div class=grid>${S.players.filter(p=>p.alive).map(p=>`<button class=tile onclick="slay(${p.seat})"><span class=n>${p.seat+1}</span><span class=nm>${esc(p.name)}</span></button>`).join('')}</div></div>`}
+  if(S.players)h+=`<div class=card><h3>镇上的人<span class=mut>存活 ${S.players.filter(p=>p.alive).length}/${S.players.length}</span></h3><div class=chips>${S.players.map(p=>`<span class="chip ${p.alive?'':'dead'} ${p.seat===S.me.seat?'me':''}">${p.seat+1} ${esc(p.name)}</span>`).join('')}</div></div>`;
+  if(S.pubLog.length)h+=`<div class=card><details ${S.phase==='over'?'open':''}><summary>公开记录</summary><div class=log>${S.pubLog.slice(-20).reverse().map(l=>`<div>${esc(l)}</div>`).join('')}</div></details></div>`;
+ }
+ document.body.className=cls;
+ if(h!==lastH){const o=[...app.querySelectorAll('details')].map(d=>d.open);lastH=h;app.innerHTML=h;app.querySelectorAll('details').forEach((d,i)=>{if(o[i])d.open=true})}
+ tick()}
+// vote countdown bar, updated without re-rendering
+function tick(){const b=$('vbar');if(!b||!S||!S.vote)return;const left=Math.max(0,S.vote.endsAt-Date.now());b.style.width=Math.min(100,left/300)+'%'}
+setInterval(tick,1000);
+window.join=()=>{const v=$('n').value.trim();if(!v){toast('请输入名字');return}localStorage.botcName=v;localStorage.botcLast=v;errMsg='';send({t:'join',name:v});render()};
 render();
 </script></body></html>

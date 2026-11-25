@@ -1,26 +1,83 @@
 <!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>血染钟楼 · 主持屏</title>
+<title>血染钟楼 · 钟楼广场</title>
 <style>
-body{margin:0;background:#14110f;color:#eadfce;font:22px/1.5 -apple-system,"PingFang SC",sans-serif;padding:24px}
-button{font:inherit;padding:12px 22px;border-radius:12px;border:0;background:#b3261e;color:#fff;margin-right:10px}button:disabled{opacity:.4}
-.row{display:flex;gap:32px;flex-wrap:wrap}.card{background:#221d19;border-radius:16px;padding:18px;min-width:260px}.dead{opacity:.4;text-decoration:line-through}
-#qr svg{width:260px;height:260px;background:#fff;border-radius:8px}.big{font-size:56px}.mut{color:#8c8070}
-</style></head><body><div id=app></div><label class=mut><input type=checkbox id=tts checked> 语音播报(通用提示)</label>
+:root{--bg:#08070a;--fg:#ece2d0;--mut:#8b8275;--dim:#4a4540;--line:#2a252a;--blood:#b3262e;--blood2:#e0434c;--gold:#c9a45c;--card:#121015;
+ --serif:"Songti SC","STSong","Noto Serif SC","Source Han Serif SC",serif;--sans:-apple-system,"PingFang SC","Noto Sans SC",sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);font:20px/1.5 var(--sans)}
+body{background:radial-gradient(60% 70% at 38% 50%,#1d0f13 0%,transparent 70%),radial-gradient(40% 50% at 100% 0%,#1a1410 0%,transparent 70%),var(--bg);transition:background 1.2s}
+body.night{background:radial-gradient(55% 65% at 38% 50%,#0e1020 0%,transparent 70%),#050508}
+body.day{background:radial-gradient(60% 70% at 38% 50%,#2a1a10 0%,transparent 70%),radial-gradient(40% 50% at 100% 0%,#22160e 0%,transparent 70%),#0b0908}
+h1,h2,h3,.serif{font-family:var(--serif);font-weight:700;letter-spacing:.06em;margin:0}
+.mut{color:var(--mut)}
+button{font:inherit;font-family:var(--serif);letter-spacing:.15em;cursor:pointer;color:#fff;padding:14px 30px;border-radius:14px;border:1px solid #d4454d;background:linear-gradient(#c22d36,#8e1a21);box-shadow:0 8px 30px #b3262e44}
+button.ghost{background:transparent;border-color:var(--line);color:var(--mut);box-shadow:none}button:disabled{opacity:.35;cursor:default}
+#app{display:grid;grid-template-columns:1fr minmax(340px,28vw);height:100vh}
+.stage{position:relative;display:grid;place-items:center}
+.square{position:relative;width:min(88vh,62vw);aspect-ratio:1}
+.square::before{content:"";position:absolute;inset:9%;border-radius:50%;border:1px solid #c9a45c22;box-shadow:0 0 120px #000 inset,0 0 0 1px #00000088}
+.square::after{content:"";position:absolute;inset:22%;border-radius:50%;border:1px dashed #c9a45c14}
+.p{position:absolute;width:15%;transform:translate(-50%,-50%);text-align:center;transition:opacity .6s,filter .6s}
+.tok{width:72%;aspect-ratio:1;margin:auto;border-radius:50%;display:grid;place-items:center;font-family:var(--serif);font-size:clamp(18px,2.4vw,40px);font-weight:800;color:var(--gold);
+ background:radial-gradient(circle at 40% 35%,#2a2420,#100e12 70%);border:2px solid #5a4a2a;box-shadow:0 10px 30px #000a,0 0 0 4px #0a090c}
+.p .nm{margin-top:6px;font-size:clamp(14px,1.25vw,22px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p.dead{opacity:.45;filter:grayscale(1)}.p.dead .tok{color:var(--dim);border-color:#333}.p.dead .tok::after{content:"✝";position:absolute;font-size:.5em;transform:translate(70%,-70%);color:var(--mut)}
+.p.ai .nm::before{content:"◆ ";color:#6a87b8;font-size:.7em}
+.p.of .tok{border-color:var(--blood2);color:#fff;box-shadow:0 0 0 4px #0a090c,0 0 40px var(--blood2)}.p.by .tok{border-color:var(--gold)}
+.p.up .tok{box-shadow:0 0 0 4px #0a090c,0 0 0 7px var(--blood2)}
+.center{position:absolute;inset:26%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.ph{font-family:var(--serif);letter-spacing:.5em;color:var(--mut);font-size:clamp(16px,1.4vw,24px)}
+.big{font-family:var(--serif);font-weight:800;font-size:clamp(34px,4.6vw,84px);line-height:1.15;margin:10px 0;text-shadow:0 0 40px #000}
+.night .big{color:#c8cff0;text-shadow:0 0 40px #5d6bc055}
+.bar{width:60%;height:3px;background:#2a252a;border-radius:2px;overflow:hidden;margin-top:14px}.bar i{display:block;height:100%;background:var(--gold);transition:width .4s}
+.moon{width:80px;height:80px;border-radius:50%;box-shadow:-18px 8px 0 0 #c8cff0;transform:rotate(-20deg);opacity:.85;margin-bottom:10px;filter:drop-shadow(0 0 20px #8f9ae055)}
+.side{border-left:1px solid var(--line);background:#0a090cdd;display:flex;flex-direction:column;min-height:0;padding:24px 22px}
+.side h3{font-size:18px;color:var(--gold);letter-spacing:.3em;margin:4px 0 10px}
+.feed{flex:1;overflow:hidden;display:flex;flex-direction:column;gap:8px;min-height:0;mask-image:linear-gradient(#000 75%,transparent)}
+.feed div{font-size:17px;color:#cbbfae;padding:10px 12px;border-radius:10px;background:#141217;border:1px solid #1f1b21;animation:in .5s}
+.feed div:first-child{color:var(--fg);border-color:#3a2e1c}.feed b{color:var(--gold);font-weight:600}
+.lobby{display:grid;grid-template-columns:auto 1fr;gap:6vw;align-items:center;padding:0 7vw;height:100vh}
+.qr{background:#f4ecdf;padding:18px;border-radius:22px;box-shadow:0 0 0 10px #1a1418,0 0 80px #b3262e33}.qr img{display:block;width:min(34vh,30vw);height:auto}
+.title{font-size:clamp(48px,6vw,110px);letter-spacing:.2em;color:#f3e6d0;text-shadow:0 0 40px #b3262e88,0 3px 0 #5a0f14}
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 28px}.chip{padding:8px 16px;border-radius:999px;background:#141217;border:1px solid var(--line);font-size:19px;animation:in .4s}.chip.ai{border-color:#2c3a55}
+.ctl{position:fixed;right:18px;bottom:14px;display:flex;gap:10px;align-items:center;font-size:14px;color:var(--mut);z-index:5}
+.ctl label{cursor:pointer}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+</style></head><body>
+<div id=app></div>
+<div class=ctl><label><input type=checkbox id=tts checked> 说书人语音</label></div>
 <script>
-let S=null,ws,lastSlot=null;
-function connect(){ws=new WebSocket('ws://'+location.host+'/ws-table');ws.onmessage=e=>{S=JSON.parse(e.data);cue();render()};ws.onclose=()=>setTimeout(connect,1000)}connect();
+let S=null,ws,spoken=null;const app=document.getElementById('app');
+function connect(){ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws-table');ws.onmessage=e=>{S=JSON.parse(e.data);voice();render()};ws.onclose=()=>setTimeout(connect,1000)}connect();
 const send=o=>ws.send(JSON.stringify(o));
-function say(t){if(!document.getElementById('tts').checked)return;fetch('/tts?t='+encodeURIComponent(t)).then(r=>r.status===200?r.blob():null).then(b=>{if(b){new Audio(URL.createObjectURL(b)).play()}else if(window.speechSynthesis){const u=new SpeechSynthesisUtterance(t);u.lang='zh-CN';speechSynthesis.speak(u)}}).catch(()=>{})}
-function cue(){const k=S.slot?S.slot.i:null;if(k!==lastSlot){if(k===1)say('天黑请闭眼。');else if(k)say('下一位,请查看手机。');else if(lastSlot)say('天亮了,请睁眼。');lastSlot=k}}
-const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-function render(){const s=S;let h='';
- if(s.phase==='lobby'){h=`<h1>🩸 血染钟楼</h1><div class=row><div class=card id=qr><img src=/qr.svg width=260><div class=mut>${esc(s.url)}</div></div><div class=card><h3>已加入 ${s.roster.length} 人(5–15)</h3>${s.roster.map((x,i)=>`<div>${i+1}. ${s.ai[i]?'🤖 ':''}${esc(x)}</div>`).join('')}<p>${s.canAi?`<button onclick="send({t:'addAi'})">+ AI 玩家</button><button onclick="send({t:'removeAi'})">− AI</button>`:'<span class=mut>(未设置 ANTHROPIC_API_KEY,无法添加 AI)</span>'}</p><p><button ${s.roster.length>=5?'':'disabled'} onclick="send({t:'start'})">开始游戏</button></p></div></div>`}
- else{h=`<h2>${s.phase==='night'?'🌙 第 '+(s.day+1)+' 夜':s.phase==='day'?'☀️ 第 '+s.day+' 天':'游戏结束'}</h2>`;
-  if(s.slot)h+=`<div class=big>请看手机 ${s.slot.i} / ${s.slot.total}</div><p class=mut>每个环节时长固定,无论是否有人被唤醒。</p>`;
-  h+=`<div class=row><div class=card>${s.alive.map(p=>`<div class="${p.alive?'':'dead'}">${p.seat+1}号 ${esc(p.name)}</div>`).join('')}</div><div class=card style="flex:1">${s.pubLog.slice().reverse().map(l=>`<div>${esc(l)}</div>`).join('')||'<span class=mut>暂无</span>'}</div></div>`;
-  if(s.chat&&s.chat.length)h+=`<div class=card style="margin-top:16px"><h3>🤖 AI 发言</h3>${s.chat.slice().reverse().map(c=>`<div><b>${esc(c.name)}</b>:${esc(c.text)}</div>`).join('')}</div>`;
-  if(s.vote)h+=`<h3>投票中:${esc(s.vote.by)} 提名 ${esc(s.vote.of)}(${s.vote.done}/${s.vote.total} 已表态)</h3>`;
-  if(s.phase==='day')h+=`<p><button ${s.vote?'disabled':''} onclick="send({t:'endDay'})">结束白天,结算处决并入夜</button></p>`;
-  if(s.phase==='over')h+=`<button onclick="send({t:'reset'})">重新开始</button>`}
- document.getElementById('app').innerHTML=h}
+// Storyteller voice: speak each new line once. window.say is the hook a better TTS replaces.
+window.say=window.say||(t=>{if(!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(t);u.lang='zh-CN';u.rate=.85;u.pitch=.8;speechSynthesis.speak(u)});
+function voice(){const v=S.voice||[];if(spoken===null){spoken=new Set(v.map(x=>x.seq));return}
+ for(const x of v)if(!spoken.has(x.seq)){spoken.add(x.seq);if(document.getElementById('tts').checked)say(x.text)}}
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function seats(list,mark){const n=list.length;return list.map((p,i)=>{const a=-Math.PI/2+2*Math.PI*i/n,x=50+41*Math.cos(a),y=50+41*Math.sin(a);
+ return `<div class="p ${p.alive===false?'dead':''} ${S.ai&&S.ai[i]?'ai':''} ${mark(i)}" style="left:${x}%;top:${y}%"><div class=tok>${i+1}</div><div class=nm>${esc(p.name)}</div></div>`}).join('')}
+let lastH='';
+function render(){const s=S;let h='',cls='';
+ if(s.phase==='lobby'){
+  h=`<div class=lobby><div class=qr><img src="/qr.svg"></div><div><h1 class=title>血染钟楼</h1><div class="serif mut" style="letter-spacing:.5em;font-size:22px">扫码入座 · AI 说书人</div>
+   <div class=chips>${s.roster.map((x,i)=>`<span class="chip ${s.ai[i]?'ai':''}">${i+1} ${s.ai[i]?'◆ ':''}${esc(x)}</span>`).join('')||'<span class=mut>等待玩家扫码…</span>'}</div>
+   ${s.scripts&&s.scripts.length?`<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px">${s.scripts.map(x=>`<button class="${x.id===s.script?'':'ghost'}" ${x.ok?'':'disabled'} title="${esc(x.why||'')}" onclick="send({t:'script',id:'${esc(x.id)}'})">${esc(x.name)}</button>`).join('')}</div>`:''}
+   <div class=mut style="margin-bottom:22px">${s.roster.length} / 15 人 · 至少 5 人 · ${esc(s.url)}</div>
+   <div style="display:flex;gap:12px;flex-wrap:wrap"><button ${s.roster.length>=5?'':'disabled'} onclick="send({t:'start'})">开 始 游 戏</button>
+   ${s.canAi?`<button class=ghost onclick="send({t:'addAi'})">+ AI 玩家</button><button class=ghost onclick="send({t:'removeAi'})">− AI</button>`:''}</div></div></div>`;
+ }else{
+  const v=s.vote,ofName=v&&v.of,byName=v&&v.by;
+  // vote.of / vote.by arrive as "N号 名字" strings: mark seats by matching the leading number
+  const seatNo=t=>t?parseInt(t)-1:-1,of=seatNo(ofName),by=seatNo(byName);
+  let c='';
+  if(s.phase==='handout'){c=`<div class=ph>发 放 身 份</div><div class=big>请查看手机</div><div class=mut>${s.ready?`已确认 ${s.ready.done} / ${s.ready.total}`:''}</div><div style="margin-top:26px"><button class=ghost onclick="send({t:'begin'})">不等了 · 直接入夜</button></div>`}
+  else if(s.phase==='night'){cls='night';c=`<div class=moon></div><div class=ph>第 ${s.day+1} 夜</div>${s.slot?`<div class=big>${esc(s.slot.role||'夜深了')}</div><div class=bar><i style="width:${100*s.slot.i/s.slot.total}%"></i></div>`:'<div class=big>夜深了</div>'}`}
+  else if(s.phase==='day'){cls='day';c=v?`<div class=ph>投 票 处 决</div><div class=big style="color:var(--blood2)">${esc(ofName)}</div><div class=mut>${esc(byName)} 提名 · 已表态 ${v.done}/${v.total}</div>`
+   :`<div class=ph>第 ${s.day} 天</div><div class=big>白昼议事</div>${s.lastVote?`<div class=mut>上次投票:${esc(s.lastVote.of)} ${s.lastVote.count} 票</div>`:''}<div style="margin-top:26px"><button onclick="send({t:'endDay'})">结束白天 · 入夜</button></div>`}
+  else{const w=(s.pubLog.at(-1)||'').includes('善良');c=`<div class=ph>终 局</div><div class=big style="color:${w?'#9ec3ff':'var(--blood2)'}">${w?'善良阵营获胜':'邪恶阵营获胜'}</div><div style="margin-top:22px"><button onclick="send({t:'reset'})">再 来 一 局</button></div>`}
+  h=`<div class=stage><div class=square>${seats(s.alive,i=>i===of?'of':i===by?'by':'')}<div class=center>${c}</div></div></div>
+   <aside class=side><h3>公开记录</h3><div class=feed>${s.pubLog.slice(-14).reverse().map(l=>`<div>${esc(l)}</div>`).join('')||'<div class=mut>暂无</div>'}</div>
+   ${s.chat&&s.chat.length?`<h3 style="margin-top:18px">AI 发言</h3><div class=feed style="flex:.8">${s.chat.slice(-10).reverse().map(x=>`<div><b>${esc(x.name)}</b>:${esc(x.text)}</div>`).join('')}</div>`:''}</aside>`}
+ document.body.className=cls;if(h!==lastH){lastH=h;app.innerHTML=h}}
 </script></body></html>
