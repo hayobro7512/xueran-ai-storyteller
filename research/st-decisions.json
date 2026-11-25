@@ -1,12 +1,15 @@
 {
  "source": {
-  "video": "https://www.youtube.com/watch?v=VEKA7ntQGmk",
-  "title": "Blood on the Clocktower Storyteller Perspective - Something Old... Something New! Trouble Brewing!",
-  "channel": "Nocturne Gaming",
-  "script": "Trouble Brewing",
-  "players": 13,
-  "setup": "Imp + 3 Minions (Poisoner, Spy, Scarlet Woman/Baron mentioned in description: Baron)",
-  "note": "Two co-storytellers discuss each choice out loud. Names/roles come from YouTube auto-captions (garbled): seat names are approximate. Grimoire is not shown in captions, only talked about."
+  "videos": [
+   "4PEOfVymoF0",
+   "7jH_0rFcjbM",
+   "DtneKzQgwAg",
+   "OgPteMRmgYE",
+   "VEKA7ntQGmk",
+   "Zzo7_685yz8",
+   "zxVqklmp-r4"
+  ],
+  "note": "YouTube auto-caption transcripts of Nocturne Gaming and other Storyteller Perspective games (Trouble Brewing variants). Seat names garbled; check confidence field. Some videos include modified scripts."
  },
  "decisions": [
   {
@@ -23,7 +26,8 @@
    ],
    "choice": "Va Knight (Empath)",
    "why": "Rejected Narn: would make Washerwoman's ping look evil and Spy is never a plausible red herring early; Undertaker sells the Spy; wanted a likely nominator not the red herring; spicy but keeps new player involved",
-   "confidence": "med (later talk says Va Knight was the red herring)"
+   "confidence": "med (later talk says Va Knight was the red herring)",
+   "video": "VEKA7ntQGmk"
   },
   {
    "id": 2,
@@ -37,7 +41,8 @@
    ],
    "choice": "ping that includes the Spy (Narn thinks he is pinged off the Spy)",
    "why": "'Not too spicy for new players' but wanted the Spy to be a decoy",
-   "confidence": "med"
+   "confidence": "med",
+   "video": "VEKA7ntQGmk"
   },
   {
    "id": 3,
@@ -51,7 +56,8 @@
    ],
    "choice": "Drunk believes an info role; 'Soldier works' discussed, later Darion revealed as the Drunk",
    "why": "Keep a role that can't visibly fail; Chef number later given as a bad number",
-   "confidence": "low"
+   "confidence": "low",
+   "video": "VEKA7ntQGmk"
   },
   {
    "id": 4,
@@ -67,7 +73,8 @@
    ],
    "choice": "1 (told: 'one pair of evil players')",
    "why": "'Chef one is very spicy'; refused to give the number the player wanted because it does not match the setup; Drunk gets a plausible false number",
-   "confidence": "med"
+   "confidence": "med",
+   "video": "VEKA7ntQGmk"
   },
   {
    "id": 5,
@@ -82,7 +89,8 @@
    ],
    "choice": "0",
    "why": "Truth; also asked player what number they like but gave truth",
-   "confidence": "med"
+   "confidence": "med",
+   "video": "VEKA7ntQGmk"
   },
   {
    "id": 6,
@@ -96,7 +104,8 @@
    ],
    "choice": "no (FT trusts Bees/Hope pair)",
    "why": "Poisoned Recluse could not register evil this night; result is a legal true no / mismatch; ST said 'interesting game'",
-   "confidence": "med"
+   "confidence": "med",
+   "video": "VEKA7ntQGmk"
   },
   {
    "id": 7,
@@ -107,7 +116,8 @@
    "options": "n/a",
    "choice": "Bees poisoned and the info roles around her affected",
    "why": "Player's choice; ST then adjusted info accordingly",
-   "confidence": "high"
+   "confidence": "high",
+   "video": "VEKA7ntQGmk"
   },
   {
    "id": 8,
@@ -121,7 +131,8 @@
    ],
    "choice": "yes (although the pair would have said no un-poisoned)",
    "why": "Poisoned FT can get false info; co-ST later said 'I'm not sure you should have given King a yes' – wanted evil to hide poisoner",
-   "confidence": "med"
+   "confidence": "med",
+   "video": "VEKA7ntQGmk"
   },
   {
    "id": 9,
@@ -135,7 +146,8 @@
    ],
    "choice": "Washerwoman (true)",
    "why": "Undertaker sober and true",
-   "confidence": "high"
+   "confidence": "high",
+   "video": "VEKA7ntQGmk"
   },
   {
    "id": 10,
@@ -149,7 +161,8 @@
    ],
    "choice": "yes",
    "why": "Red herring registers as Demon",
-   "confidence": "high"
+   "confidence": "high",
+   "video": "VEKA7ntQGmk"
   },
   {
    "id": 11,
@@ -163,7 +176,8 @@
    ],
    "choice": "show Imp ('Yousef was the Imp')",
    "why": "King got a yes on Yousef earlier so Imp is consistent; 'Undertakers are always Imps anyway'; ST later said in retrospect another role would have helped evil more",
-   "confidence": "med"
+   "confidence": "med",
+   "video": "VEKA7ntQGmk"
   },
   {
    "id": 12,
@@ -178,7 +192,8 @@
    ],
    "choice": "show Librarian (Spy registers as good)",
    "why": "Sell the idea that King is the drunk (explains the FT yes) and keep evil alive; Spy misregistration used deliberately",
-   "confidence": "med"
+   "confidence": "med",
+   "video": "VEKA7ntQGmk"
   },
   {
    "id": 13,
@@ -192,7 +207,8 @@
    ],
    "choice": "dies",
    "why": "Poisoned Soldier loses protection; plain resolution",
-   "confidence": "high"
+   "confidence": "high",
+   "video": "VEKA7ntQGmk"
   },
   {
    "id": 14,
@@ -208,7 +224,8 @@
    ],
    "choice": "Mayor (Writings) dies",
    "why": "'Evil needs the help': bouncing to Virgin would break the Monk bluff; bouncing to Empath is mean; killing Mayor honours the Imp's request",
-   "confidence": "high"
+   "confidence": "high",
+   "video": "VEKA7ntQGmk"
   },
   {
    "id": 15,
@@ -223,7 +240,8 @@
    ],
    "choice": "1 each night (true)",
    "why": "Evil neighbour via Hope; plain truth",
-   "confidence": "med"
+   "confidence": "med",
+   "video": "VEKA7ntQGmk"
   },
   {
    "id": 16,
@@ -236,7 +254,8 @@
    ],
    "choice": "Hope (only legal Scarlet Woman)",
    "why": "Rule; ST chose to let new Imp pick King",
-   "confidence": "high"
+   "confidence": "high",
+   "video": "VEKA7ntQGmk"
   },
   {
    "id": 17,
@@ -251,8 +270,1218 @@
    ],
    "choice": "1",
    "why": "Truth",
-   "confidence": "high"
+   "confidence": "high",
+   "video": "VEKA7ntQGmk"
+  },
+  {
+   "video": "4PEOfVymoF0",
+   "t": "2:15",
+   "phase": "N1",
+   "point": "demon_bluffs",
+   "state": "Imp seat (Cassie); minions Amy=Baron, Bees=Spy; 13p Baron game",
+   "options": [
+    "Undertaker",
+    "Saint",
+    "Slayer (shown); other sets"
+   ],
+   "choice": "Showed Undertaker, Saint, Slayer",
+   "why": "Said aloud later: gave Saint so evil knows which Outsider is out of play and can bluff a three-Outsider world; Saint gives longevity",
+   "confidence": "med",
+   "id": 18
+  },
+  {
+   "video": "4PEOfVymoF0",
+   "t": "2:55",
+   "phase": "N1",
+   "point": "librarian_info",
+   "state": "Baron in play (3 Outsiders incl Butler, Drunk); Librarian = Viv; Chase is the Drunk (Empath); Butler = Darium",
+   "options": [
+    "Show Drunk (Chase)",
+    "show Butler"
+   ],
+   "choice": "Initially planned Drunk, switched to Butler: pair Cassie (Imp) + Darium (Butler)",
+   "why": "Not stated; Butler shown as a confirmed Outsider; Imp used as the decoy name. Names garbled",
+   "confidence": "low",
+   "id": 19
+  },
+  {
+   "video": "4PEOfVymoF0",
+   "t": "4:42",
+   "phase": "N1",
+   "point": "fortune_teller_red_herring",
+   "state": "FT = Ryan Cassidy; Imp = Cassie; Chase is the Drunk Empath",
+   "options": [
+    "Chase and others"
+   ],
+   "choice": "Red herring on Chase (the Drunk Empath)",
+   "why": "Called 'pretty fun'; later said Chase being drunk/herring hid in plain sight",
+   "confidence": "med",
+   "id": 20
+  },
+  {
+   "video": "4PEOfVymoF0",
+   "t": "4:57",
+   "phase": "N1",
+   "point": "drunk_identity",
+   "state": "Baron game, 13 players; Chase is Drunk-Empath, next to Bees (Spy)",
+   "options": [
+    "Chase and other townsfolk"
+   ],
+   "choice": "Made Chase the drunk Empath, shown a 1 to start",
+   "why": "Later said purpose was to avoid an obvious 0/2 result; reflected he did not need to be drunk to get 1s every night",
+   "confidence": "high",
+   "id": 21
+  },
+  {
+   "video": "4PEOfVymoF0",
+   "t": "6:14",
+   "phase": "N1",
+   "point": "empath_number",
+   "state": "Drunk Empath (Chase) sits next to Bees (Spy, evil) and Recluse (Ghost) or similar",
+   "options": [
+    "1 vs 2 vs 0"
+   ],
+   "choice": "Gave a 1",
+   "why": "Joked that a 1 is ambiguous; ST noted a 0 or 2 would give confirmation",
+   "confidence": "med",
+   "id": 22
+  },
+  {
+   "video": "4PEOfVymoF0",
+   "t": "10:21",
+   "phase": "N1",
+   "point": "recluse_registers_as_demon",
+   "state": "Ghost = Recluse; FT chose Ghost and Viv",
+   "options": [
+    "Yes / No"
+   ],
+   "choice": "Recluse registered as the Demon, so FT got a Yes on Ghost and Viv",
+   "why": "Spoken by ST at wake: 'I registered as the demon'",
+   "confidence": "high",
+   "id": 23
+  },
+  {
+   "video": "4PEOfVymoF0",
+   "t": "10:21",
+   "phase": "N1",
+   "point": "recluse_registers_for_info",
+   "state": "Recluse (Ghost) shown to Washerwoman and Undertaker-claimed info",
+   "options": [
+    "Register as Undertaker/Empath or not"
+   ],
+   "choice": "Recluse registered as Empath to the Washerwoman (WW saw Chase + Bees as Empath-type)",
+   "why": "ST said first inclined to deny it, then went with it; names garbled",
+   "confidence": "low",
+   "id": 24
+  },
+  {
+   "video": "4PEOfVymoF0",
+   "t": "17:57",
+   "phase": "N2",
+   "point": "demon_kill_target",
+   "state": "Imp Cassie picks N2 victim; Ryan (FT) with a Yes on Ghost+Viv",
+   "options": [
+    "Ryan",
+    "others"
+   ],
+   "choice": "Ryan (Fortune Teller) killed N2 (agreed by ST as 'safest kill I can get away with')",
+   "why": "Cassie wants to look like a Spy game; ST confirmed Imp could get away with the kill",
+   "confidence": "low",
+   "id": 25
+  },
+  {
+   "video": "4PEOfVymoF0",
+   "t": "18:30",
+   "phase": "N2",
+   "point": "empath_number",
+   "state": "Drunk Empath Chase; neighbors Recluse and Bees",
+   "options": [
+    "0",
+    "1",
+    "2"
+   ],
+   "choice": "Gave 1 again, not 0",
+   "why": "A 0 would cover Amy only if ever solved; 1 stays a bit better; Chase is next to Recluse",
+   "confidence": "med",
+   "id": 26
+  },
+  {
+   "video": "4PEOfVymoF0",
+   "t": "20:46",
+   "phase": "N2",
+   "point": "ending_balance_help",
+   "state": "Evil three vs good; Ghost still alive",
+   "options": [
+    "Change info number or not"
+   ],
+   "choice": "Do not change numbers until Ghost dies; maybe still don't",
+   "why": "ST said good did not need help yet",
+   "confidence": "med",
+   "id": 27
+  },
+  {
+   "video": "4PEOfVymoF0",
+   "t": "39:25",
+   "phase": "N3",
+   "point": "empath_number",
+   "state": "Chase still next to Ghost (Recluse) and Bees",
+   "options": [
+    "0 vs 1"
+   ],
+   "choice": "Gave 1 again",
+   "why": "ST considered a 0, which would confirm Ghost but also confirm Amy; decided against it",
+   "confidence": "high",
+   "id": 28
+  },
+  {
+   "video": "4PEOfVymoF0",
+   "t": "55:35",
+   "phase": "N5",
+   "point": "empath_number",
+   "state": "Chase near Darium who may be dying; Spy in play",
+   "options": [
+    "1 vs 2"
+   ],
+   "choice": "Gave 1",
+   "why": "Spy Darium would be no reason to give a 2; one makes sense",
+   "confidence": "low",
+   "id": 29
+  },
+  {
+   "video": "4PEOfVymoF0",
+   "t": "60:44",
+   "phase": "D5",
+   "point": "ending_confirmation_wins",
+   "state": "Final-five day, Amy (Baron) executed D4; Chase nominated and executed",
+   "options": [
+    "n/a"
+   ],
+   "choice": "ST let town execute Chase (the Drunk) as the sense of the game",
+   "why": "Not explicitly stated beyond acknowledging the confirmation chain",
+   "confidence": "low",
+   "id": 30
+  },
+  {
+   "video": "4PEOfVymoF0",
+   "t": "65:04",
+   "phase": "N5",
+   "point": "imp_kill_target",
+   "state": "Imp Cassie choosing the N5 kill; Ghost (Recluse) and Bees (Spy) alive",
+   "options": [
+    "Ghost",
+    "Bees"
+   ],
+   "choice": "Killed Ghost (Recluse) despite thematic urge to kill Bees; Cassie felt Ghost was the best chance to win",
+   "why": "Imp's player decided on her own; ST accepted. Recluse death removes info noise",
+   "confidence": "med",
+   "id": 31
+  },
+  {
+   "video": "4PEOfVymoF0",
+   "t": "57:20",
+   "phase": "N4",
+   "point": "butler_master_choice",
+   "state": "Butler Darium picks master each night",
+   "options": [
+    "Dawn",
+    "Ghost",
+    "Bees"
+   ],
+   "choice": "Allowed all picks (Dawn, Dawn, Ghost, Dawn)",
+   "why": "Not stated as a judgement; ST once skipped asking on N1 and allowed late",
+   "confidence": "low",
+   "id": 32
+  },
+  {
+   "video": "7jH_0rFcjbM",
+   "t": "6:45",
+   "phase": "setup",
+   "point": "script_composition_swap",
+   "state": "Game 1 setup; Heretic and Hermit on script, extra Heretic being considered, names garbled",
+   "options": [
+    "swap Bounty Hunter out for a second Heretic",
+    "put Banshee in place of Virgin",
+    "keep both Virgin and Banshee"
+   ],
+   "choice": "Added another Heretic by taking out Bounty Hunter; Virgin in, Banshee out",
+   "why": "Bounty Hunter removed to cut an extra evil; Banshee and Virgin shouldn't both be in play, and Banshee interacts badly with the Pooka (Puker in captions) poison",
+   "confidence": "med",
+   "id": 33
+  },
+  {
+   "video": "7jH_0rFcjbM",
+   "t": "12:12",
+   "phase": "N1",
+   "point": "demon_bluffs",
+   "state": "Demon (Sarah, captions) does not know minions; script has Bounty Hunter, Artist, Cannibal, Banshee options",
+   "options": [
+    "Banshee",
+    "Bounty Hunter",
+    "Cannibal",
+    "Artist"
+   ],
+   "choice": "Bluffs Bounty Hunter, Artist, Banshee",
+   "why": "Bounty Hunter lets evil flex and creates paranoia about an extra evil; swapped Cannibal for Artist because Cannibal is hard for a bluffer",
+   "confidence": "high",
+   "id": 34
+  },
+  {
+   "video": "7jH_0rFcjbM",
+   "t": "14:17",
+   "phase": "N1",
+   "point": "grant_player_wish_request",
+   "state": "Player (Jess) used the Wizard to wish for Hermit ability with 'outsider' read as 'minion', giving all minion abilities incl Goblin and Boomdandy",
+   "options": [
+    "refuse",
+    "grant as asked",
+    "grant with a cost"
+   ],
+   "choice": "Granted; Goblin/Boomdandy handled as 'if executed after playing Roshambo, kill everyone else and end game'",
+   "why": "'You said chaos'; a funny solution; no cost needed on this script",
+   "confidence": "med",
+   "id": 35
+  },
+  {
+   "video": "7jH_0rFcjbM",
+   "t": "18:56",
+   "phase": "N1",
+   "point": "poison_target_choice",
+   "state": "Snake Charmer (Raj, captions) charmed the demon so he became the Pooka and had to pick a poison target; thought of poisoning the Gnome",
+   "options": [
+    "Gnome (traveler)",
+    "Barrow (Fisherman)"
+   ],
+   "choice": "Poisoned Barrow (Fisherman); a poisoned traveler would give no Amigo announcement",
+   "why": "Player pointed out poisoning the Gnome would hint at it since no Amigo announcement would appear; ST ruled no one learns an Amigo if poisoned",
+   "confidence": "med",
+   "id": 36
+  },
+  {
+   "video": "7jH_0rFcjbM",
+   "t": "21:49",
+   "phase": "N1",
+   "point": "amnesiac_info_assignment",
+   "state": "Amnesiac (Ellen, garbled) guessing Wordle-style word; ST word was 'angry'",
+   "options": [
+    "any pattern"
+   ],
+   "choice": "Gave Wordle colour code for guess 'night'",
+   "why": "Custom ability: five-letter word guess with Wordle feedback; correct word earns a Wizard wish",
+   "confidence": "high",
+   "id": 37
+  },
+  {
+   "video": "7jH_0rFcjbM",
+   "t": "22:36",
+   "phase": "N1",
+   "point": "amigo_target",
+   "state": "Gnome traveler's Amigo to be assigned among players",
+   "options": [
+    "Adam",
+    "others"
+   ],
+   "choice": "Amigo = Adam (Felo), Gnome Fran could help Adam's choice",
+   "why": "Pairs good Gnome with a player making a choice",
+   "confidence": "low",
+   "id": 38
+  },
+  {
+   "video": "7jH_0rFcjbM",
+   "t": "27:49",
+   "phase": "N2",
+   "point": "duplicate_ability_assignment",
+   "state": "Game 2: Roxy had Boomdandy ability, Adam also, with Alchemist in play; all four minion abilities in play",
+   "options": [
+    "Adam gets Wizard",
+    "Adam keeps Boomdandy and Roxy gets Wizard"
+   ],
+   "choice": "Adam keeps Boomdandy (had it first), Roxy gets the Wizard ability",
+   "why": "Once all minion abilities are in play they can duplicate; earlier holder keeps his",
+   "confidence": "med",
+   "id": 39
+  },
+  {
+   "video": "7jH_0rFcjbM",
+   "t": "29:33",
+   "phase": "N1",
+   "point": "pixie_info",
+   "state": "Game 2 Pixie must learn an in-play role",
+   "options": [
+    "Snake Charmer",
+    "other in-play roles"
+   ],
+   "choice": "Told Pixie 'Snake Charmer'",
+   "why": "Quick decision, noted as a good one",
+   "confidence": "med",
+   "id": 40
+  },
+  {
+   "video": "7jH_0rFcjbM",
+   "t": "42:43",
+   "phase": "N1",
+   "point": "demon_kill_choice",
+   "state": "Day 1 ended; Fran (Nashi, captions) acts first night kill; ST considered killing Caffeine to look like a Boomdandy game",
+   "options": [
+    "Caffeine",
+    "Sarah (wizard)"
+   ],
+   "choice": "Hint to kill Caffeine rejected, Sarah (Wizard) killed",
+   "why": "Wizard wish: if demon dies before final day a good alive player becomes demon; with a Heretic in play a good-win from Fran would have flipped, so wish was luckily neutral",
+   "confidence": "low (garbled name attribution)",
+   "id": 41
+  },
+  {
+   "video": "7jH_0rFcjbM",
+   "t": "43:34",
+   "phase": "N2",
+   "point": "cannibal_pixie_info_shown",
+   "state": "Cannibal-type info for Ellen; ST wanted to show something",
+   "options": [
+    "Boomdandy/eliminated Virgin",
+    "Banshee"
+   ],
+   "choice": "Showed Ellen 'Banshee'",
+   "why": "Wanted Ellen to trust Bones because of suspicion from his damsel guess",
+   "confidence": "med",
+   "id": 42
+  },
+  {
+   "video": "7jH_0rFcjbM",
+   "t": "44:56",
+   "phase": "N2",
+   "point": "traveler_alignment_and_demon_info",
+   "state": "Austin joined as Deviant traveler",
+   "options": [
+    "good",
+    "evil"
+   ],
+   "choice": "Made evil; learns Fran is the demon (one-time info)",
+   "why": "Brockwell chose evil; traveler learns demon once",
+   "confidence": "med",
+   "id": 43
+  },
+  {
+   "video": "7jH_0rFcjbM",
+   "t": "45:51",
+   "phase": "N2",
+   "point": "grant_player_wish_request",
+   "state": "Roxy (Alchemist-Wizard) wished to be Virgin when minions nominate",
+   "options": [
+    "refuse",
+    "grant"
+   ],
+   "choice": "Granted: Virgin ability on first nomination only if nominated by a minion",
+   "why": "Funny with Boomdandy; ST said wish is command",
+   "confidence": "high",
+   "id": 44
+  },
+  {
+   "video": "7jH_0rFcjbM",
+   "t": "55:21",
+   "phase": "D1",
+   "point": "starpass_target_demon_replacement",
+   "state": "Fran (demon) executed; Wizard wish turns a good alive player into the demon; Barrow was the Damsel with guess already used",
+   "options": [
+    "Barrow",
+    "Adam",
+    "Luminator",
+    "Caffeine"
+   ],
+   "choice": "Made Barrow the Nashi (No Dashii)",
+   "why": "Suspicion on Luminator and no good alternative to Boomdandy; Barrow's Damsel guess was used and he had an excuse; later called the best pick",
+   "confidence": "med",
+   "id": 45
+  },
+  {
+   "video": "7jH_0rFcjbM",
+   "t": "57:19",
+   "phase": "N2",
+   "point": "demon_self_kill_and_ability_rule",
+   "state": "New demon Barrow picked kill target; picked Austin (Deviant) who cannot die by exile",
+   "options": [
+    "Austin",
+    "Caffeine"
+   ],
+   "choice": "Warned Austin would die regardless of funny judge; he chose Caffeine",
+   "why": "Clarified ruling; player opted differently",
+   "confidence": "med",
+   "id": 46
+  },
+  {
+   "video": "7jH_0rFcjbM",
+   "t": "69:29",
+   "phase": "N3",
+   "point": "duchess_numbers",
+   "state": "Duchess ability; three players visited (Raj, Arwell, Jessica)",
+   "options": [
+    "real info",
+    "Raj 0, Arwell 0, Jessica 1"
+   ],
+   "choice": "Raj 0, Arwell 0, Jessica 1",
+   "why": "Jessica most likely good out of three since she died early; either way it comes out",
+   "confidence": "med",
+   "id": 47
+  },
+  {
+   "video": "7jH_0rFcjbM",
+   "t": "70:46",
+   "phase": "N3",
+   "point": "ability_transfer_after_death",
+   "state": "Adam executed, Boomdandy ability needed to pass to Ellen",
+   "options": [
+    "Ellen",
+    "nobody"
+   ],
+   "choice": "Ellen got Alchemist-Boomdandy",
+   "why": "Adam no longer had it",
+   "confidence": "med",
+   "id": 48
+  },
+  {
+   "video": "7jH_0rFcjbM",
+   "t": "76:08",
+   "phase": "D3",
+   "point": "poison_vs_guess_ruling",
+   "state": "Amnesiac asked if guesses are affected by Vortox/poison",
+   "options": [
+    "guesses affected",
+    "only information affected"
+   ],
+   "choice": "Information may be false but guesses and gains from them are sober",
+   "why": "Brockwell's ruling; both STs agreed",
+   "confidence": "high",
+   "id": 49
+  },
+  {
+   "video": "7jH_0rFcjbM",
+   "t": "84:00",
+   "phase": "N4",
+   "point": "duchess_numbers",
+   "state": "Second Duchess night with Austin, Caffeine, Bones visiting",
+   "options": [
+    "real values"
+   ],
+   "choice": "Bones 1, Caffeine 0, Austin 1",
+   "why": "Based on alignments of the visitors; later reported as Bones 1 (good-ish), Austin 2 as evil players",
+   "confidence": "low",
+   "id": 50
+  },
+  {
+   "video": "7jH_0rFcjbM",
+   "t": "92:41",
+   "phase": "N4",
+   "point": "demon_kill_final_three",
+   "state": "Final three; Barrow (demon) chooses kill, 'blind' without minion info",
+   "options": [
+    "kill himself to win",
+    "kill Bones",
+    "sink"
+   ],
+   "choice": "Killed Bones, ending game",
+   "why": "Player decided; ST gave option to self-kill and win, called coward move to sink",
+   "confidence": "med",
+   "id": 51
+  },
+  {
+   "video": "7jH_0rFcjbM",
+   "t": "63:44",
+   "phase": "D3",
+   "point": "duchess_ruined_info_rule",
+   "state": "Players wanted ruined-info rule on Duchess visits",
+   "options": [
+    "use ruined info rule",
+    "not use it"
+   ],
+   "choice": "Did not use it",
+   "why": "Ruins the game; ST (Eric) decides what happens",
+   "confidence": "med",
+   "id": 52
+  },
+  {
+   "video": "7jH_0rFcjbM",
+   "t": "82:20",
+   "phase": "D4",
+   "point": "execute_but_not_die_roshambo",
+   "state": "Psychopath Ponco executed; Roxy nominated and has minion-virgin wish; Roshambo possible",
+   "options": [
+    "Ponco dies",
+    "Roshambo",
+    "Ponco executed but does not die"
+   ],
+   "choice": "Executed, does not die",
+   "why": "Alchemist/Wizard wish exposed Ponco as minion and the Roshambo resolved",
+   "confidence": "low (rules garbled)",
+   "id": 53
+  },
+  {
+   "video": "DtneKzQgwAg",
+   "t": "1:58",
+   "phase": "setup",
+   "point": "script_composition_and_drunk",
+   "state": "Trouble Brewing, ~13 players, one new player; randomizer suggested an initial setup; evil includes a Scarlet Woman and Spy (names garbled)",
+   "options": [
+    "keep Librarian",
+    "drop Librarian/Virgin-ish roles per randomizer",
+    "add Undertaker so the Investigator can later see the Spy"
+   ],
+   "choice": "Took out the Librarian, put Undertaker in, left Fortune Teller as a buff, included the Drunk, Saint, Recluse-type outsiders (exact list garbled)",
+   "why": "Wanted Investigator to be able to see the Spy and a poisoning/spy flavoured game; captions garble the exact role list",
+   "confidence": "low",
+   "id": 54
+  },
+  {
+   "video": "DtneKzQgwAg",
+   "t": "4:01",
+   "phase": "N1",
+   "point": "demon_bluffs",
+   "state": "Demon is Imp (seat name Grimby/GreenB, garbled); other evil are Spy and Scarlet Woman",
+   "options": [
+    "Fortune Teller",
+    "Raven Keeper",
+    "Saint"
+   ],
+   "choice": "Bluffs Fortune Teller, Raven Keeper, Saint (restated to Imp at 9:40)",
+   "why": "Not explained; Imp later claimed Saint publicly and self-nominated, got Slayer-shot day 1",
+   "confidence": "high",
+   "id": 55
+  },
+  {
+   "video": "DtneKzQgwAg",
+   "t": "5:54",
+   "phase": "N1",
+   "point": "drunk_investigator_false_ping",
+   "state": "Investigator token is actually the Drunk; Spy and other minion in play",
+   "options": [
+    "Investigator pinged on Spy",
+    "Investigator pinged on Poisoner (not in play, false info)",
+    "truthful-looking minion ping"
+   ],
+   "choice": "Showed the Drunk Investigator a Poisoner between two players (garbled seat names nine-high/bees, later recapped as two good players)",
+   "why": "Drunk gets false info; chose a ping that is plausible but wrong; storytellers did not place reminder tokens for it",
+   "confidence": "med",
+   "id": 56
+  },
+  {
+   "video": "DtneKzQgwAg",
+   "t": "6:19",
+   "phase": "N1",
+   "point": "washerwoman_ping",
+   "state": "Washerwoman in play, Slayer in play",
+   "options": [
+    "confirm Slayer with a good decoy",
+    "confirm Slayer with an evil decoy"
+   ],
+   "choice": "Washerwoman shown a Slayer between the real Slayer (Oi) and Momo (garbled name; recapped as the other evil/likely the Mayor in one recap line)",
+   "why": "Described as 'Washerwoman confirm the Slayer'; Slayer then shot publicly day 1 so the ping got confirmed",
+   "confidence": "low",
+   "id": 57
+  },
+  {
+   "video": "DtneKzQgwAg",
+   "t": "8:14",
+   "phase": "N1",
+   "point": "chef_number",
+   "state": "Chef asked for a preferred number; evil seating and possible Recluse registration unknown from transcript",
+   "options": [
+    "2",
+    "1"
+   ],
+   "choice": "Gave Chef a 1 ('can't give you a two, but you can have a one')",
+   "why": "Refused the player's favorite 2, reason not stated; Chef later confirmed having a 1 (48:16) while the Spy falsely claimed Chef 2",
+   "confidence": "low",
+   "id": 58
+  },
+  {
+   "video": "DtneKzQgwAg",
+   "t": "20:26",
+   "phase": "D1",
+   "point": "virgin_nomination_no_proc",
+   "state": "Virgin nominated by the Drunk (an Outsider token, shown as a Townsfolk to the player)",
+   "options": [
+    "Virgin procs and executes nominator",
+    "Virgin does not proc"
+   ],
+   "choice": "Virgin did not proc (nominator was the Drunk, not a Townsfolk)",
+   "why": "Per final recap: the Virgin didn't proc because she was nominated by the Drunk",
+   "confidence": "med",
+   "id": 59
+  },
+  {
+   "video": "DtneKzQgwAg",
+   "t": "24:03",
+   "phase": "N2",
+   "point": "undertaker_info_drunk_token",
+   "state": "Day 1 executed player was the Drunk",
+   "options": [
+    "show Drunk token",
+    "show Investigator (the character the Drunk believed)"
+   ],
+   "choice": "Showed the Undertaker the Drunk token (told 'yesterday you executed the drunk')",
+   "why": "Truthful reading of the executed player; later the Undertaker publicly reports 'our drunk', which also tells town an outsider/drunk exists",
+   "confidence": "med",
+   "id": 60
+  },
+  {
+   "video": "DtneKzQgwAg",
+   "t": "17:06",
+   "phase": "D1",
+   "point": "scarlet_woman_catch_after_slayer_shot",
+   "state": "Imp (Green/Grimby) self-nominated claiming Saint, then was shot by the Slayer day 1; Scarlet Woman in play",
+   "options": [
+    "Imp dies, town wins",
+    "Imp dies, Scarlet Woman becomes Imp"
+   ],
+   "choice": "Imp died and game continued (Scarlet Woman caught the Imp); player later says 'I sacrificed day one'",
+   "why": "Standard Scarlet Woman rule; not explained aloud. The new Imp's seat name is garbled in captions",
+   "confidence": "low",
+   "id": 61
+  },
+  {
+   "video": "DtneKzQgwAg",
+   "t": "25:58",
+   "phase": "N2",
+   "point": "minion_bluff_advice",
+   "state": "Evil minion (Momo, garbled) unsure what to bluff; Spy planning Fortune Teller claim; Imp already dead",
+   "options": [
+    "claim an Outsider",
+    "claim Raven Keeper"
+   ],
+   "choice": "Suggested Raven Keeper to the evil minion ('an outsider claim is not a good idea at this point')",
+   "why": "Imp already burned the Saint bluff and outsider counts were getting scrutinised",
+   "confidence": "low",
+   "id": 62
+  },
+  {
+   "video": "OgPteMRmgYE",
+   "t": "5:23",
+   "phase": "setup",
+   "point": "small_game_evil_info_toymaker",
+   "state": "6-7 player Trouble Brewing-style game; base count 3/1/1/1 as stated for 6 players; a Toymaker is added to the script",
+   "options": [
+    "no evil info (normal small game)",
+    "add Toymaker so evil get info"
+   ],
+   "choice": "Added Toymaker so the demon gets 3 safe bluffs and learns the evil team",
+   "why": "In small games evil normally get no info; Toymaker gives them it, at the price that the demon must forgo one kill before the game ends (ST forces it if the game is about to end)",
+   "confidence": "med",
+   "id": 63
+  },
+  {
+   "video": "OgPteMRmgYE",
+   "t": "16:06",
+   "phase": "setup",
+   "point": "baron_in_play_outsider_count",
+   "state": "7 players; base demon+minion+5 town+0 outsiders per ST; ST announces a Baron game",
+   "options": [
+    "0 outsiders (no Baron)",
+    "Baron with +2 outsiders"
+   ],
+   "choice": "Baron in play, 2 outsiders (Recluse and Saint per the end reveal)",
+   "why": "Not stated why; ST wanted to try the Baron without a Drunk and see what players think (said at the end)",
+   "confidence": "med",
+   "id": 64
+  },
+  {
+   "video": "OgPteMRmgYE",
+   "t": "46:19",
+   "phase": "setup",
+   "point": "drunk_omitted_with_baron",
+   "state": "Baron game with Recluse and Saint as outsiders; no Drunk",
+   "options": [
+    "include Drunk as an outsider",
+    "no Drunk, Recluse + Saint"
+   ],
+   "choice": "No Drunk",
+   "why": "ST says it 'would be fun to put the Baron in without a Drunk and see what people think' but afterward admits he was disappointed with how the setup played out",
+   "confidence": "med",
+   "id": 65
+  },
+  {
+   "video": "OgPteMRmgYE",
+   "t": "46:19",
+   "phase": "N1",
+   "point": "recluse_registration_empath",
+   "state": "Recluse (fuzzy, garbled name) in play; Empath (Oliver) seated between the only two other townsfolk and not next to the Recluse; Saint (Reagan, garbled) alive",
+   "options": [
+    "Recluse registers as evil to a neighbour Empath",
+    "no misregistration"
+   ],
+   "choice": "Plan was to use the Recluse to frame the Saint through the Empath; did not happen because the Empath was nowhere near the Recluse and read 0",
+   "why": "ST states the intent and says the seating ruined it: Empath was sandwiched between two townsfolk",
+   "confidence": "med",
+   "id": 66
+  },
+  {
+   "video": "OgPteMRmgYE",
+   "t": "40:28",
+   "phase": "N3",
+   "point": "undertaker_executed_recluse_registration",
+   "state": "Recluse executed D2; Undertaker (Claro, garbled) claimed Baron for the D1-executed Baron earlier; Imp alive plus Saint alive; Raven keeper learned the Saint",
+   "options": [
+    "show Recluse as Poisoner",
+    "show Recluse as Baron",
+    "show Recluse as Recluse (outsider)"
+   ],
+   "choice": "Showed the Recluse as Poisoner",
+   "why": "Poisoner is the only minion believable in a world where the Undertaker is good (a poisoner explains the Raven keeper/Empath clashes and keeps doubt); ST knew the Imp was killing the Fortune Teller/Ravenkeeper who would see the Saint",
+   "confidence": "med",
+   "id": 67
+  },
+  {
+   "video": "OgPteMRmgYE",
+   "t": "47:46",
+   "phase": "post",
+   "point": "undertaker_alternative_hindsight",
+   "state": "Same N3 Undertaker call; second Baron would confirm a Baron game and so confirm the Saint and Raven keeper",
+   "options": [
+    "Poisoner (chosen)",
+    "Baron again",
+    "Recluse"
+   ],
+   "choice": "Hindsight: someone suggested showing the Recluse as Baron; ST defends Poisoner and says showing two Barons would leave no way to doubt the Saint",
+   "why": "Two Baron sightings would auto-confirm Baron game, confirm the Saint is good and confirm the Raven keeper, leaving only the Undertaker to suspect; Poisoner leaves spin options",
+   "confidence": "med",
+   "id": 68
+  },
+  {
+   "video": "OgPteMRmgYE",
+   "t": "49:51",
+   "phase": "N1",
+   "point": "demon_bluffs_given",
+   "state": "Toymaker game; Imp told 3 out-of-play characters",
+   "options": [
+    "safe out-of-play roles"
+   ],
+   "choice": "Imp's bluffs included Washerwoman and Soldier, a third garbled; the Imp player says Mayor was not among them and he took it anyway",
+   "why": "Bluffs are out-of-play roles nobody else can have; the Imp chose to claim Mayor himself to throw things off",
+   "confidence": "low (captions garbled, third bluff unclear)",
+   "id": 69
+  },
+  {
+   "video": "Zzo7_685yz8",
+   "t": "0:35",
+   "phase": "setup",
+   "point": "script_role_selection",
+   "state": "Speed Trouble Brewing; players have 'all the protection roles' (Mayor, Soldier, Monk); Poisoner chosen as minion",
+   "options": [
+    "remove Soldier; add Slayer; keep Monk/Mayor"
+   ],
+   "choice": "Soldier out, Slayer in (Poisoner kept)",
+   "why": "Too many protection roles; Slayer would be funny and speeds the game up. Names garbled",
+   "confidence": "med",
+   "id": 70
+  },
+  {
+   "video": "Zzo7_685yz8",
+   "t": "1:15",
+   "phase": "N1",
+   "point": "demon_bluffs",
+   "state": "Speed game; Bard is the Imp (later reveal); Empath and Virgin discussed as bluffs",
+   "options": [
+    "Investigator"
+   ],
+   "choice": "Sent Bard demon bluffs (card choice not fully captioned); STs favoured Empath and Virgin",
+   "why": "Bluffs that push on people or cause conflict make the game speedy; STs expect Bard to claim Empath",
+   "confidence": "low",
+   "id": 71
+  },
+  {
+   "video": "Zzo7_685yz8",
+   "t": "1:50",
+   "phase": "N1",
+   "point": "fortune_teller_red_herring",
+   "state": "Fortune Teller is Parker; Apollo is the Mayor (later reveal)",
+   "options": [
+    "Apollo"
+   ],
+   "choice": "Red herring placed on Apollo",
+   "why": "No reason stated; Apollo claimed Virgin in public later. Later line 'Parker's red herring' is garbled so not certain it stayed there",
+   "confidence": "low",
+   "id": 72
+  },
+  {
+   "video": "Zzo7_685yz8",
+   "t": "2:16",
+   "phase": "N1",
+   "point": "poison_target",
+   "state": "Poisoner is Scruffs; Alistister is the Monk",
+   "options": [
+    "Alistister (as caption states)"
+   ],
+   "choice": "Alistister is poisoned N1",
+   "why": "Poisoner's own pick; ST only noted it. Caption order garbled",
+   "confidence": "low",
+   "id": 73
+  },
+  {
+   "video": "Zzo7_685yz8",
+   "t": "3:05",
+   "phase": "N1",
+   "point": "washerwoman_ping",
+   "state": "Washerwoman is Portal Dust; Zoran is the Slayer; Scruffs is the Poisoner; speed game",
+   "options": [
+    "Slayer",
+    "Monk as the Townsfolk; a Minion as the wrong player"
+   ],
+   "choice": "Showed Portal Dust Slayer + Zoran and Scruffs (Minion) as the wrong player",
+   "why": "Slayer is hard to confirm unless they hit; wanted a Minion as the wrong ping because it is fun",
+   "confidence": "med",
+   "id": 74
+  },
+  {
+   "video": "Zzo7_685yz8",
+   "t": "3:55",
+   "phase": "N1",
+   "point": "chef_number",
+   "state": "Minty is the Chef; Baron in play (players build Alistister/Nine High/Scruffs area for the pair)",
+   "options": [
+    "1 (as shown)"
+   ],
+   "choice": "Showed Chef 1",
+   "why": "Not explained by STs; players later treat the 1 as an evil pair near Alistister",
+   "confidence": "low",
+   "id": 75
+  },
+  {
+   "video": "Zzo7_685yz8",
+   "t": "14:43",
+   "phase": "N2",
+   "point": "undertaker_info",
+   "state": "D1 execution happened; Sam is the Undertaker",
+   "options": [
+    "Chef (as caption)"
+   ],
+   "choice": "Undertaker shown Chef",
+   "why": "Truthful execution result; garbled which player was executed (later reveal says Sam saw Minty as Chef)",
+   "confidence": "low",
+   "id": 76
+  },
+  {
+   "video": "Zzo7_685yz8",
+   "t": "30:50",
+   "phase": "D3",
+   "point": "mayor_bounce_ruling",
+   "state": "Player asks: Imp attacks a healthy Mayor; bounce goes to a Monk-protected player; Mayor is Apollo",
+   "options": [
+    "bounce can kill the protected player"
+   ],
+   "choice": "Bounce can land on a Monk-protected player but nobody dies",
+   "why": "The kill still comes from the Imp's ability, so Monk protection holds against it",
+   "confidence": "high",
+   "id": 77
+  },
+  {
+   "video": "Zzo7_685yz8",
+   "t": "34:38",
+   "phase": "D3",
+   "point": "balance_intervention",
+   "state": "7 or fewer alive after Portal Dust executed; STs say game can't be fiddled down",
+   "options": [
+    "fiddle the night result"
+   ],
+   "choice": "STs lean to no fiddling; will only fiddle if players really want it",
+   "why": "Demon just picks a target; STs think the game ends soon",
+   "confidence": "low",
+   "id": 78
+  },
+  {
+   "video": "Zzo7_685yz8",
+   "t": "35:46",
+   "phase": "N3",
+   "point": "fortune_teller_result",
+   "state": "Parker is the FT; Apollo is the red herring (as placed N1); Sam is dead or dying that night",
+   "options": [
+    "yes",
+    "no for Apollo + Sam"
+   ],
+   "choice": "Yes shown (ST reacts 'spicy')",
+   "why": "Red herring on Apollo makes it a yes even though Apollo is not the demon (inference, no ST reasoning stated)",
+   "confidence": "low",
+   "id": 79
+  },
+  {
+   "video": "Zzo7_685yz8",
+   "t": "36:51",
+   "phase": "N3",
+   "point": "mayor_bounce_not_used",
+   "state": "Sam (Undertaker) killed N3 by demon; Alistister claimed Monk and protected Sam N2",
+   "options": [
+    "-"
+   ],
+   "choice": "Sam dies N3",
+   "why": "Players question Monk because a Mayor bounce question preceded it; ST says nothing explicit",
+   "confidence": "low",
+   "id": 80
+  },
+  {
+   "video": "Zzo7_685yz8",
+   "t": "44:06",
+   "phase": "N4",
+   "point": "fortune_teller_result",
+   "state": "Final 3 after Zoran dies: Apollo, Parker, Nine High; Bard dead; Bard had star-passed N3 (later reveal); Parker was poisoned for exactly one night",
+   "options": [
+    "yes",
+    "no on picked pair"
+   ],
+   "choice": "Yes on Parker and Nine High (both read as yes)",
+   "why": "STs enjoy that Parker will think he is the drunk, which makes Nine High the Imp",
+   "confidence": "low",
+   "id": 81
+  },
+  {
+   "video": "Zzo7_685yz8",
+   "t": "46:55",
+   "phase": "N4",
+   "point": "poison_effect_on_info",
+   "state": "Parker FT got Scruffs/Nine High no, Alistister/Portal yes, Apollo/Sam yes, self/Nine High yes",
+   "options": [
+    "-"
+   ],
+   "choice": "Parker's earlier info was altered for one night by poison",
+   "why": "Reveal: Parker was poisoned for exactly one night; this wrecked his confidence",
+   "confidence": "med",
+   "id": 82
+  },
+  {
+   "video": "Zzo7_685yz8",
+   "t": "51:05",
+   "phase": "N3",
+   "point": "imp_starpass_target",
+   "state": "Bard is the Imp; Scruffs/Apollo dead; Nine High alive and seen as Imp by suspicious players",
+   "options": [
+    "Nine High"
+   ],
+   "choice": "Bard star-passed on night 3; target not named by ST. Players' guess is Nine High",
+   "why": "ST says 'don't know what the evil team was doing' but it worked",
+   "confidence": "low",
+   "id": 83
+  },
+  {
+   "video": "zxVqklmp-r4",
+   "t": "1:05",
+   "phase": "setup",
+   "point": "setup_role_swap",
+   "state": "Shuffle gave 2 protection roles (monk, mayor/ravenkeeper area); names garbled",
+   "options": [
+    "swap monk / mayor / ravenkeeper"
+   ],
+   "choice": "Swapped so Ravenkeeper is in play and Mayor goes to another player; ST said Ravenkeeper 'might be fine'",
+   "why": "Too many protection roles in the draw; garbled which role was swapped for which",
+   "confidence": "low",
+   "id": 84
+  },
+  {
+   "video": "zxVqklmp-r4",
+   "t": "2:41",
+   "phase": "N1",
+   "point": "demon_bluffs",
+   "state": "Demon player (Grimby per captions); script Trouble Brewing",
+   "options": [
+    "investigator",
+    "empath",
+    "monk, other bluffs"
+   ],
+   "choice": "Showed three bluffs: investigator, empath, monk",
+   "why": "Not stated at the time; later ST says 'I gave empath and monks bluffs' and it fit the evil team",
+   "confidence": "med",
+   "id": 85
+  },
+  {
+   "video": "zxVqklmp-r4",
+   "t": "3:50",
+   "phase": "N1",
+   "point": "washerwoman_ping",
+   "state": "Washerwoman/Undertaker/Saint in play, Spy not in play (a Scarlet Woman game, though town thought Spy)",
+   "options": [
+    "tame ping",
+    "ping pairing the Undertaker with another role"
+   ],
+   "choice": "Washerwoman sees the Undertaker (Dizzy) alongside Banana (Saint); ST noted 'both look like spy bluffs'",
+   "why": "Wanted the pings to look like a Spy game / confuse town; also remarked 'I put the wrong ping on the saint' (garbled, unclear what was fixed)",
+   "confidence": "low",
+   "id": 86
+  },
+  {
+   "video": "zxVqklmp-r4",
+   "t": "4:29",
+   "phase": "N1",
+   "point": "chef_number",
+   "state": "Chef; evil team Poisoner, Scarlet Woman, Imp not adjacent per later reveal",
+   "options": [
+    "0",
+    "1",
+    "2"
+   ],
+   "choice": "Chef told 0",
+   "why": "Truthful for the grimoire layout; evil players not seated next to each other",
+   "confidence": "med",
+   "id": 87
+  },
+  {
+   "video": "zxVqklmp-r4",
+   "t": "5:00",
+   "phase": "N1",
+   "point": "fortune_teller_red_herring",
+   "state": "Fortune Teller Parker; Ravenkeeper (Alistister) in play",
+   "options": [
+    "Alistister (Ravenkeeper)",
+    "Subo (Soldier)",
+    "others"
+   ],
+   "choice": "Red herring = Alistister, the Ravenkeeper; FT yes later shown between Subo and Alistister",
+   "why": "Not discussed in detail; captions garble as 'gun soldier Riven keeper'. Reveal confirms Ravenkeeper was the herring",
+   "confidence": "med",
+   "id": 88
+  },
+  {
+   "video": "zxVqklmp-r4",
+   "t": "7:55",
+   "phase": "D1",
+   "point": "butler_vote_ruling",
+   "state": "Butler (new player Sarah) picked Matilda as master",
+   "options": [
+    "require master's hand up at the vote moment",
+    "require it for whole vote"
+   ],
+   "choice": "If master has hand up when butler wants to vote, butler vote is allowed even if master lowers hand",
+   "why": "ST explained to new player; counts vote as allowed once master's hand was up",
+   "confidence": "high",
+   "id": 89
+  },
+  {
+   "video": "zxVqklmp-r4",
+   "t": "16:06",
+   "phase": "D1",
+   "point": "slayer_shot_by_non_slayer",
+   "state": "Aspir claims Slayer, shoots Alistister; Aspir is actually Washerwoman",
+   "options": [
+    "no effect",
+    "kill"
+   ],
+   "choice": "No effect; ST narrated 'throws a book, Alistister grabs it and reads it'",
+   "why": "Aspir is not the Slayer and Alistister is not the Demon (Ravenkeeper); played for flavor",
+   "confidence": "med",
+   "id": 90
+  },
+  {
+   "video": "zxVqklmp-r4",
+   "t": "25:49",
+   "phase": "N2",
+   "point": "poisoned_info_style",
+   "state": "Poisoner (Matilda) poisoned Subo N2 and Alistister N1; Undertaker Dizzy got truthful washerwoman result after D1 execution of Aspir",
+   "options": [
+    "truthful",
+    "false role"
+   ],
+   "choice": "Dizzy shown Washerwoman truthfully; co-ST suggested always showing a poisoned Dizzy 'butler', main ST said it depends on whether others serious about butler bluffing",
+   "why": "Decides misinfo by how much town has taken up the butler joke; Dizzy was not actually poisoned that night so truth",
+   "confidence": "med",
+   "id": 91
+  },
+  {
+   "video": "zxVqklmp-r4",
+   "t": "39:28",
+   "phase": "N3",
+   "point": "undertaker_poisoned_show_imp",
+   "state": "Dizzy (Undertaker) poisoned by Matilda; Alistister (Ravenkeeper, executed D2)",
+   "options": [
+    "show Imp",
+    "show true Ravenkeeper",
+    "other"
+   ],
+   "choice": "Showed Dizzy 'Imp' for Alistister",
+   "why": "Both STs agreed 'it makes the most sense to show imp' since town already thought Alistister was Demon (Undertaker pings flow naturally)",
+   "confidence": "high",
+   "id": 92
+  },
+  {
+   "video": "zxVqklmp-r4",
+   "t": "40:53",
+   "phase": "N3",
+   "point": "demon_bluff_followup",
+   "state": "Evil team Poisoner/Scarlet Woman; Empath and Monk bluffs given to Demon",
+   "options": [
+    "wake Scarlet Woman immediately",
+    "wait"
+   ],
+   "choice": "Waited a few minutes before waking the last player in order",
+   "why": "Gave empath/monk bluffs so wanted time buffer; ST noted evil team had sniped FT N2 and Undertaker N3",
+   "confidence": "low",
+   "id": 93
+  },
+  {
+   "video": "zxVqklmp-r4",
+   "t": "55:05",
+   "phase": "N4",
+   "point": "undertaker_poisoned_show_drunk",
+   "state": "Dizzy (Undertaker) poisoned again by Matilda; Subo (Soldier) executed D3; Alistister already seen as Imp",
+   "options": [
+    "show Soldier",
+    "show Drunk",
+    "show Scarlet Woman or something else"
+   ],
+   "choice": "Showed 'Drunk' for Subo",
+   "why": "Showing Subo as Drunk frames an outsider as evil and makes Banana (Saint) look like the Scarlet Woman; framing Subo evil beside Alistister would not work; would give Dizzy correct info if another poisoning night, 'but for tonight keeping it'",
+   "confidence": "high",
+   "id": 94
+  },
+  {
+   "video": "zxVqklmp-r4",
+   "t": "56:12",
+   "phase": "N4",
+   "point": "imp_kill_and_protection",
+   "state": "Monk (Green BB) protecting Dizzy/others; Imp (Grimby) choosing kill; no death that dawn",
+   "options": [
+    "kill protected target"
+   ],
+   "choice": "No one died at dawn, giving town an extra execution",
+   "why": "ST comment: attack 'makes some sense with bluffy monk' but gives town extra execution; unsure it was correct; names garbled",
+   "confidence": "low",
+   "id": 95
+  },
+  {
+   "video": "zxVqklmp-r4",
+   "t": "57:58",
+   "phase": "N4",
+   "point": "empath_number",
+   "state": "Empath in play but identity unclear in captions; neighbors alive vary",
+   "options": [
+    "0",
+    "1",
+    "2"
+   ],
+   "choice": "ST said 'Empath today... 0011' (numbers unclear)",
+   "why": "Captions do not explain; garbled",
+   "confidence": "low",
+   "id": 96
+  },
+  {
+   "video": "zxVqklmp-r4",
+   "t": "69:21",
+   "phase": "N5",
+   "point": "undertaker_would_show_scarlet_woman",
+   "state": "Dizzy (Undertaker) already saw Imp and Drunk; Leaf Squares (actual Scarlet Woman) executed D4; Dizzy killed by Imp this night",
+   "options": [
+    "show Scarlet Woman",
+    "other"
+   ],
+   "choice": "Did not get to give it: Dizzy died first; ST said it would have been 'really spicy and confusing' because Dizzy had already seen Imp",
+   "why": "Dizzy dies before waking (Imp killed after Poisoner hit Oliver)",
+   "confidence": "med",
+   "id": 97
+  },
+  {
+   "video": "zxVqklmp-r4",
+   "t": "91:00",
+   "phase": "end",
+   "point": "poison_reveal",
+   "state": "Poisoner Matilda hit Undertaker Dizzy repeatedly; Scarlet Woman Leaf Squares; Imp Green BB; Monk/Butler/Saint outsiders",
+   "options": [],
+   "choice": "Reveal: Undertaker's Imp/Drunk results were poison misinfo; evil won",
+   "why": "Narrated at end; shows ST poison-info choices (Alistister as Imp, Subo as Drunk) worked",
+   "confidence": "high",
+   "id": 98
   }
  ],
- "caveat": "Reconstructed from auto-captions + video description; seat names unreliable; 'confidence' marks how sure the state/choice is. Not 20+ distinct real decision points: many are truthful-resolution rows, so the genuine judgement calls are 1,2,3,4,6,8,10,11,12,14."
+ "caveat": "Reconstructed from auto-captions; confidence marks how sure state/choice is. Rows 1-17 from VEKA7ntQGmk include some truthful-resolution rows."
 }
