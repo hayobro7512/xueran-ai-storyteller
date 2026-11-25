@@ -11,17 +11,25 @@ button.p{background:var(--acc);border-color:var(--acc);color:#fff}button:disable
 .dead{opacity:.45;text-decoration:line-through}
 body.sleep{background:#000}body.sleep main>*{display:none}body.sleep #night{display:block}
 body.awake{background:#1c1505}
+@keyframes pulse{0%,100%{background:#1c1505}50%{background:#7a5200}}body.pulse{animation:pulse .5s 6}
 #night{text-align:center;margin-top:30vh;color:#3a3a3a}
 pre{white-space:pre-wrap;margin:0;font:inherit}
 </style></head><body><main id="app"></main>
 <script>
 const $=document.getElementById('app');let S=null,ws,sel=[],reveal=false,lastBuzz=0,errMsg='';
 const tok=localStorage.botcToken;
+// iOS can't vibrate: wake cue = soft beep (audio unlocked by any tap) + screen pulse + vibrate where supported
+let AC=null;const sound=()=>localStorage.botcMute!=='1';
+function unlock(){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();AC.resume()}catch{}}
+document.addEventListener('touchstart',unlock);document.addEventListener('click',unlock);
+function cue(){navigator.vibrate&&navigator.vibrate([400,150,400,150,400]);
+ document.body.classList.add('pulse');setTimeout(()=>document.body.classList.remove('pulse'),3200);
+ if(!AC||!sound())return;[660,880,660].forEach((f,i)=>{const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;g.gain.value=.08;o.connect(g);g.connect(AC.destination);const t=AC.currentTime+i*.25;o.start(t);o.stop(t+.15)})}
 function connect(){ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);
  ws.onopen=()=>{if(tok||localStorage.botcName)ws.send(JSON.stringify({t:'join',token:localStorage.botcToken,name:localStorage.botcName}))};
  ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.t==='token')localStorage.botcToken=m.token;
   else if(m.t==='error'){errMsg=m.msg;delete localStorage.botcName;S=null;render()}
-  else{S=m;if(m.buzz&&m.buzz!==lastBuzz){lastBuzz=m.buzz;navigator.vibrate&&navigator.vibrate([400,150,400,150,400])}
+  else{S=m;if(m.buzz&&m.buzz!==lastBuzz){lastBuzz=m.buzz;cue()}
    if(m.toast)alert(m.toast);render()}};
  ws.onclose=()=>setTimeout(connect,1000)}
 connect();
@@ -34,7 +42,7 @@ function render(){
  document.body.className='';
  if(!S||!S.me||(S.phase==='lobby'&&!localStorage.botcName&&!localStorage.botcToken)){
   $.innerHTML=`<h1>🩸 血染钟楼</h1><p class="mut">${errMsg}</p><input id=n maxlength=8 placeholder="你的名字"> <button class=p onclick="localStorage.botcName=n.value.trim();connect2()">加入</button>`;return}
- if(S.phase==='lobby'){$.innerHTML=`<h1>等待开始</h1><p class="mut">你是 ${S.me.seat+1} 号:${esc(S.me.name)}。等主持人点"开始"。</p><div class=card>${S.roster.map((x,i)=>`<div>${i+1}. ${esc(x)}</div>`).join('')}</div>`;return}
+ if(S.phase==='lobby'){$.innerHTML=`<h1>等待开始</h1><p class="mut">你是 ${S.me.seat+1} 号:${esc(S.me.name)}。等主持人点"开始"。</p><div class=card><button onclick="unlock();cue()">🔔 测试提醒</button> <label class=mut><input type=checkbox ${sound()?'checked':''} onchange="localStorage.botcMute=this.checked?'0':'1'"> 提示音</label><p class=mut>夜里轮到你时,手机会震动(iPhone 不支持震动,会响一声轻提示音并闪屏)。点一下"测试提醒"解锁声音;安静环境可戴一只耳机。</p></div><div class=card>${S.roster.map((x,i)=>`<div>${i+1}. ${esc(x)}</div>`).join('')}</div>`;return}
  const r=S.role;
  const night=S.phase==='night';
  if(night&&!S.awake){document.body.className='sleep';$.innerHTML='<div id=night>夜晚<br>请闭眼,手机扣在桌上</div>';return}
