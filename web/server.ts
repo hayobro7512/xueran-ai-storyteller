@@ -40,8 +40,8 @@ const KIND_ZH: Record<string, string> = { poisoner: '选择要下毒的玩家', 
   widow: '选择要下毒的玩家', godfather: '选择今晚要杀的玩家', gambler: '选一名玩家并猜他的角色', cerenovus: '选一名玩家和一个善良角色',
   seamstress: '选两名玩家比较阵营(可以不使用)', dreamer: '选择一名玩家', moonchild: '选一名存活玩家:若他是善良的,他今晚死亡' };
 
-const SLOT_MS = Number(process.env.SLOT_MS ?? 15000); // a night slot lasts a random 0.55-1.35x this (~8-20s), in play or not; at least this when a human is woken
-const slotLen = () => SLOT_MS * (0.55 + Math.random() * 0.8);
+const SLOT_MS = Number(process.env.SLOT_MS ?? 15000); // every night slot lasts a random 1-1.4x this (15-21s), in play or not, human or AI: same floor so a short slot leaks nothing
+const slotLen = () => SLOT_MS * (1 + Math.random() * 0.4);
 const CHOOSE_MS = Number(process.env.CHOOSE_MS ?? 300000); // safety cutoff for a human's night pick, then the random fallback
 const NUDGE_MS = (process.env.NUDGE_MS ?? '20000,45000').split(',').map(Number); // re-buzz + "请尽快选择" at these marks
 const VOTE_MS = Number(process.env.VOTE_MS ?? 30000);
