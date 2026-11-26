@@ -21,7 +21,7 @@ const bots = await Promise.all(Array.from({ length: 7 }, async (_, i) => {
     infos = Math.max(infos, s.infos?.length ?? 0);
     // bots pick randomly: always taking the first option made Monk and Imp cancel each other forever (day 26+, never ends)
     // confirm after a short think (sometimes past the first NUDGE_MS reminder); the night waits for it
-    if (s.prompt && !picking) { picking = true; setTimeout(() => { picking = false; const s = cur; if (!s.prompt) return; const o = s.prompt.options.filter((x: number) => s.players[x].alive); const r = s.prompt.roles ?? []; w.send(JSON.stringify({ t: 'choose', seats: o.sort(() => Math.random() - 0.5).slice(0, s.prompt.count), roles: r.length ? [r[Math.floor(Math.random() * r.length)].id] : [] })); }, Math.random() * 150); }
+    if (s.prompt && !picking) { picking = true; setTimeout(() => { picking = false; const s = cur; if (!s.prompt) return; const o = s.prompt.options.filter((x: number) => s.players[x].alive); const r = s.prompt.roles ?? []; w.send(JSON.stringify({ t: 'choose', seats: o.sort(() => Math.random() - 0.5).slice(0, s.prompt.count), roles: r.length ? [r[Math.floor(Math.random() * r.length)].id] : [] })); }, seen.has("nudge") ? Math.random() * 150 : 120); }
     if (s.speaking?.mine && s.speaking.wrap) w.send(JSON.stringify({ t: 'done' })); // talk past the reminder, then end the turn
     if (s.adv?.can && !tapping) { tapping = true; setTimeout(() => { tapping = false; if (cur.adv?.can && (!cur.adv.mine || Math.random() < 0.2)) w.send(JSON.stringify({ t: 'stage' })); }, 30); } // 进入公聊/提名, sometimes take it back
     if (s.phase === 'handout' && !s.ready) w.send(JSON.stringify({ t: 'ready' }));
