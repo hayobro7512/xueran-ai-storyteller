@@ -8,7 +8,7 @@ const url = 'ws://localhost:3917';
 const open = (p = '') => new Promise<WebSocket>((r) => { const w = new WebSocket(url + p); w.on('open', () => r(w)); });
 const table = await open('/ws-table');
 let T: any; const seen = new Set<string>(); // seen in the handler: states pass quickly
-table.on('message', (d) => { T = JSON.parse(String(d)); if (T.adv) seen.add(T.stage); if (T.speaking?.wrap) seen.add('wrap'); if (T.voice.some((v: any) => v.text.includes('尽快做出选择'))) seen.add('nudge'); });
+table.on('message', (d) => { T = JSON.parse(String(d)); if (T.adv) seen.add(T.stage); if (T.speaking?.wrap) seen.add('wrap'); });
 let toasts = 0, infos = 0, nights = 0;
 const bots = await Promise.all(Array.from({ length: 7 }, async (_, i) => {
   const w = await open(); w.send(JSON.stringify({ t: 'join', name: 'bot' + i }));
@@ -16,6 +16,7 @@ const bots = await Promise.all(Array.from({ length: 7 }, async (_, i) => {
   w.on('message', (d) => {
     const s = cur = JSON.parse(String(d)); if (s.t !== 'state') return;
     if (s.toast) toasts++;
+    if (s.prompt?.nudge) seen.add('nudge'); // phone re-buzzed with 请尽快选择 (the table stays silent: naming the role would leak it)
     infos = Math.max(infos, s.infos?.length ?? 0);
     // bots pick randomly: always taking the first option made Monk and Imp cancel each other forever (day 26+, never ends)
     // confirm after a short think (sometimes past the first NUDGE_MS reminder); the night waits for it

@@ -40,8 +40,8 @@ const KIND_ZH: Record<string, string> = { poisoner: '选择要下毒的玩家', 
   widow: '选择要下毒的玩家', godfather: '选择今晚要杀的玩家', gambler: '选一名玩家并猜他的角色', cerenovus: '选一名玩家和一个善良角色',
   seamstress: '选两名玩家比较阵营(可以不使用)', dreamer: '选择一名玩家', moonchild: '选一名存活玩家:若他是善良的,他今晚死亡' };
 
-const SLOT_MS = Number(process.env.SLOT_MS ?? 15000); // every night slot lasts a random 1-1.4x this (15-21s), in play or not, human or AI: same floor so a short slot leaks nothing
-const slotLen = () => SLOT_MS * (1 + Math.random() * 0.4);
+const SLOT_MS = Number(process.env.SLOT_MS ?? 20000); // every night slot lasts a random 1-1.5x this (20-30s), in play or not, human or AI: same floor so a short slot leaks nothing
+const slotLen = () => SLOT_MS * (1 + Math.random() * 0.5);
 const CHOOSE_MS = Number(process.env.CHOOSE_MS ?? 300000); // safety cutoff for a human's night pick, then the random fallback
 const NUDGE_MS = (process.env.NUDGE_MS ?? '20000,45000').split(',').map(Number); // re-buzz + "请尽快选择" at these marks
 const VOTE_MS = Number(process.env.VOTE_MS ?? 30000);
@@ -223,7 +223,7 @@ async function runNight() {
         let ts: ReturnType<typeof setTimeout>[] = [];
         picked = await new Promise<number[]>((res) => { // wait for the player; reminders never name a seat
           skipPick = () => res(p.req.optional ? [] : rand());
-          ts = [setTimeout(skipPick, CHOOSE_MS), ...NUDGE_MS.map((ms, k) => setTimeout(() => { pr.nudge = true; wake([p.req.seat]); if (!k) say(`请${stepName(step)}尽快做出选择。`); broadcast(); }, ms))];
+          ts = [setTimeout(skipPick, CHOOSE_MS), ...NUDGE_MS.map((ms) => setTimeout(() => { pr.nudge = true; wake([p.req.seat]); broadcast(); }, ms))];
           p.resolve = (x, rs) => { roles = rs; res(x); };
         });
         ts.forEach(clearTimeout); skipPick = null;
