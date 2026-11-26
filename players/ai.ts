@@ -87,7 +87,7 @@ export class AIPlayers implements Agents {
   private ctx(g: Game, seat: number, extra: string): string {
     const p = g.s.players[seat], mem = this.m(seat);
     const roster = g.s.players.map((q) => `${q.name}${q.alive ? '' : q.ghostVote ? ' (dead, ghost vote left)' : ' (dead)'}`).join(', ');
-    const today = this.chat.filter((c) => c.day === g.s.day).map((c) => `${this.nm(g, c.seat)}: ${c.text}`).join('\n') || '(quiet so far)';
+    const today = this.chat.filter((c) => c.day === g.s.day).map((c) => `${c.seat < 0 ? 'someone at the table' : this.nm(g, c.seat)}: ${c.text}`).join('\n') || '(quiet so far)';
     const sus = Object.entries(mem.suspicion).map(([k, v]) => `${k}=${v}`).join(', ') || 'none yet';
     return `You are ${p.name} (seat order clockwise: ${roster}).
 Your character: ${roleLine(p.shownRole)}  Team: ${teamName(ROLES[p.role].team)}.
@@ -152,6 +152,9 @@ JSON: {"claims":{"Name":{"role":"Role name","info":"fake info or ''"}},"strategy
   }
 
   // ---------- day ----------
+  /** A real player's words from the table mic (seat null = speaker unknown), so AI seats can answer them. */
+  hear(day: number, seat: number | null, text: string) { this.chat.push({ day, seat: seat ?? -1, text, kind: 'say' }); }
+
   speak(g: Game, seat: number, text: string, kind: Chat['kind'] = 'say'): boolean {
     text = (text ?? '').trim();
     if (!text) return false;

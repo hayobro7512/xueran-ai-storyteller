@@ -75,7 +75,7 @@ let makeStoryteller: () => Storyteller = () => (useAi ? aiStoryteller({ model: S
 export const setStoryteller = (f: () => Storyteller) => { makeStoryteller = f; };
 
 // ---------- AI fill-in players (players/): seats added from the table screen, they talk Chinese on the table screen ----------
-type Brain = Pick<AIPlayers, 'choose' | 'planEvil' | 'talk' | 'nominationCall' | 'nomineeOf' | 'defend' | 'askVote' | 'summarize' | 'speak' | 'onChat' | 'nominationsPerDay' | 'talkRounds'>;
+type Brain = Pick<AIPlayers, 'choose' | 'planEvil' | 'talk' | 'nominationCall' | 'nomineeOf' | 'defend' | 'askVote' | 'summarize' | 'speak' | 'hear' | 'onChat' | 'nominationsPerDay' | 'talkRounds'>;
 let makeBrain: ((seats: number[]) => Brain) | null = useAi ? (seats) => new AIPlayers(seats, new Llm(process.env.AI_MODEL ?? 'claude-haiku-5-5'), 'zh') : null;
 export const setBrain = (f: ((seats: number[]) => Brain) | null) => { makeBrain = f; };
 const AI_GAP_MS = Number(process.env.AI_GAP_MS ?? 5000); // pause between AI lines so humans can talk too
@@ -429,6 +429,7 @@ function hear(seat: number | null, text: string) {
   if (seat === null && talker !== null) holdTalker(seat = talker);
   lastHeard = Date.now();
   heard.push({ day: g.s.day, seat, text: text.trim().slice(0, 500), at: lastHeard });
+  brain?.hear(g.s.day, seat, text.trim().slice(0, 500));
   heard = heard.slice(-300);
 }
 

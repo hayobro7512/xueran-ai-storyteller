@@ -9,7 +9,7 @@ cd web && npm i && npm start      # loads ../.env (ANTHROPIC_API_KEY) if present
 1. Open `http://localhost:3000/table` on the laptop. Everyone on the same wifi scans the QR code.
 2. iPhones: turn silent mode off (or use an earbud) so the wake beep plays. Tap 🔔 in the lobby to test.
 3. Pick the script on the table screen. Optional: +AI fills empty seats (needs the API key).
-4. Keep the table laptop's mic on (听写): players speak in turn (轮流发言) and the storyteller listens, e.g. to judge 洗脑 madness and when to end the day.
+4. Keep the table laptop's mic on (听写): the day goes 私聊 → 公聊 (free talk; tap 我在说话 on your phone so it knows who is speaking) → 提名, and the storyteller and AI seats listen, e.g. to judge 洗脑 madness and when to end the day.
 5. Start. At night only your phone wakes you; every role slot lasts 15s so timing leaks nothing.
 
 Voice (Yunjian, free, no key): `pip install edge-tts`, then once `node web/prerender.ts` (~2 min) to save the fixed lines. Optional official route: AZURE_SPEECH_KEY + AZURE_SPEECH_REGION in .env. Other voice: TTS_VOICE=zh-CN-YunxiaNeural.
