@@ -144,7 +144,7 @@ function render(){
   if(night)cls='awake';
   h+=`<div class=top><span class=seat>${S.me.seat+1}</span><span class=phase>${night?'夜 晚':S.phase==='day'?(S.stage==='nominate'?'提 名':S.stage==='private'?'私 聊':'公 聊'):S.phase==='handout'?'发 身 份':'终 局'}</span><span class=mut>${esc(S.me.name)}</span></div>`;
   if(!night&&S.pubLog.length&&S.phase!=='handout'&&S.phase!=='over')h+=`<div class=news>${esc(S.pubLog[S.pubLog.length-1])}</div>`;
-  if(night)h+=`<div class=wake><h2>你被唤醒了</h2><div class=mut>${S.prompt?(S.prompt.nudge?'<span style="color:var(--blood2)">请尽快选择</span>':'请做出选择'):'请查看你的信息'}</div></div>`;
+  if(night)h+=`<div class=wake><h2>你被唤醒了</h2><div class=mut>${S.prompt?(S.prompt.nudge?'<span style="color:var(--blood2)">请尽快选择</span>':'请做出选择'):S.idle?'你的能力已使用,今晚无需行动,请闭眼':'请查看你的信息'}</div></div>`;
   if(S.phase==='handout'&&localStorage.botcSeen===roleKey())h+=`<div class=hero style="padding-top:6vh"><div class=drop></div><h2>等待其他玩家查看身份</h2><p class=mut>所有人确认后,夜晚降临。</p></div>`;
   if(S.phase==='over'){const end=S.pubLog[S.pubLog.length-1]||'',m=end.match(/[!!](.*?)。?现在公布所有人的身份[::](.*)$/),who=m?m[2].replace(/。$/,'').split(/[;;]/).map(x=>x.split(/[,,]/)):[];
    h+=`<div class="win ${S.winner}"><h1>${S.winner==='good'?'善良阵营获胜':'邪恶阵营获胜'}</h1>${m?`<p class=mut>${esc(m[1])}</p>`:''}</div>`;

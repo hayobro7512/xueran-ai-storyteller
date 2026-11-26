@@ -9,13 +9,14 @@ const open = (p = '') => new Promise<WebSocket>((r) => { const w = new WebSocket
 const table = await open('/ws-table');
 let T: any; const seen = new Set<string>(); // seen in the handler: states pass quickly
 table.on('message', (d) => { T = JSON.parse(String(d)); if (T.adv) seen.add(T.stage); if (T.speaking?.wrap) seen.add('wrap'); });
-let toasts = 0, infos = 0, nights = 0;
+let toasts = 0, infos = 0, nights = 0, idles = 0;
 const bots = await Promise.all(Array.from({ length: 7 }, async (_, i) => {
   const w = await open(); w.send(JSON.stringify({ t: 'join', name: 'bot' + i }));
   let cur: any, picking = false, tapping = false;
   w.on('message', (d) => {
     const s = cur = JSON.parse(String(d)); if (s.t !== 'state') return;
     if (s.toast) toasts++;
+    if (s.idle && s.awake) idles++; // spent 女裁缝 still woken
     if (s.prompt?.nudge) seen.add('nudge'); // phone re-buzzed with 请尽快选择 (the table stays silent: naming the role would leak it)
     infos = Math.max(infos, s.infos?.length ?? 0);
     // bots pick randomly: always taking the first option made Monk and Imp cancel each other forever (day 26+, never ends)
@@ -48,5 +49,5 @@ assert.ok(infos > 0, 'phones got private info');
 for (const k of ['private', 'talk', 'wrap', 'nudge']) assert.ok(seen.has(k), 'saw ' + k);
 const said = T.voice.map((v: any) => v.text).join('|');
 assert.ok(!said.includes('下一位') && /游戏结束.*公布所有人的身份/.test(said), 'voice announces winner and roles: ' + said.slice(-200));
-console.log(`ok (${process.env.SCRIPT ?? 'tb'}): game over after`, nights, 'days;', T.pubLog.at(-1)?.slice(0, 40), `toasts=${toasts}`);
+console.log(`ok (${process.env.SCRIPT ?? 'tb'}): game over after`, nights, 'days;', T.pubLog.at(-1)?.slice(0, 40), `toasts=${toasts} idle-wakes=${idles}`);
 bots.forEach((w) => w.close()); table.close(); server.close(); process.exit(0);

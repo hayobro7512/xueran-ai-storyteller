@@ -61,6 +61,8 @@ let voice: { seq: number; text: string }[] = [];
 let voiceSeq = 0;
 const say = (text: string) => { voice.push({ seq: ++voiceSeq, text }); voice = voice.slice(-20); };
 let awake = new Set<number>(); // seats whose phone is "woken"
+let idle = new Set<number>(); // woken with nothing to do (spent once-per-game ability), so a missing wake doesn't give it away
+const ALWAYS_WAKE = new Set(['seamstress']); // once-per-game night abilities: keep waking the holder after use
 let buzz = new Map<number, number>(); // seat -> counter, phones vibrate when it changes
 let prompt = new Map<number, { type: 'choose'; req: ChoiceRequest; nudge?: boolean }>();
 let vote: { by: number; of: number; hands: Map<number, boolean>; eligible: number[]; endsAt: number } | null = null;
@@ -204,7 +206,7 @@ async function runNight() {
   const groups: string[][] = [];
   for (const x of script) { const last = groups.at(-1); if (last && isDemon(x) && isDemon(last[0])) last.push(x); else groups.push([x]); }
   for (let i = 0; i < groups.length; i++) {
-    const grp = groups[i], step = grp[0], demon = isDemon(step);
+    const grp = groups[i], step = grp[0], demon = isDemon(step), asked: number[] = [];
     slot = { i: i + 1, total: groups.length, role: demon ? '恶魔' : stepName(step) };
     say(demon ? '恶魔请睁眼。' : callOf(step));
     broadcast();
@@ -213,7 +215,7 @@ async function runNight() {
     await waitIdle();
     // A step can ask more than once (Ravenkeeper, a gained ability). Demons all ask with kind 'imp'.
     for (let p = curPending(); p && (grp.includes(p.req.kind) || grp.includes(G.ability(G.s.players[p.req.seat])!) || (demon && p.req.kind === 'imp')); p = curPending()) {
-      const engineRes = p.resolve;
+      const engineRes = p.resolve; asked.push(p.req.seat);
       const rand = () => G.shuffle(p.req.options.filter((o) => G.s.players[o].alive)).slice(0, p.req.count);
       let picked: number[], roles: string[] | undefined;
       if (brain && members[p.req.seat]?.ai) { // AI seat: decide inside the same random slot; slow answers fall back to random so slot length never leaks
@@ -238,10 +240,12 @@ async function runNight() {
     }
     const got = grp.flatMap(deliver);
     wake(got);
+    const spent = G.s.players.filter((x) => x.alive && ALWAYS_WAKE.has(G.ability(x)!) && grp.includes(G.ability(x)!) && !asked.includes(x.seat) && !got.includes(x.seat)).map((x) => x.seat);
+    wake(spent); spent.forEach((x) => idle.add(x));
     if (got.some((x) => !members[x]?.ai)) len = Math.max(len, SLOT_MS); // a human needs time to read
     broadcast();
     await sleep(Math.max(0, len - (Date.now() - started)));
-    awake = new Set();
+    awake = new Set(); idle = new Set();
     say(demon ? '恶魔请闭眼。' : closeOf(step));
     broadcast();
   }
@@ -515,7 +519,7 @@ function snapPhone(m: Member) {
     role: { id: me.shownRole, zh: zh(me.shownRole), team: TEAM_ZH[ROLES[me.shownRole].team], ability: ABILITY_ZH[me.shownRole] },
     alive: me.alive, ghostVote: me.ghostVote, ready: ready.has(seat),
     players: P.map((p) => ({ seat: p.seat, name: p.name, alive: p.alive })),
-    awake: isAwake, buzz: buzz.get(seat) ?? 0, infos: infos[seat],
+    awake: isAwake, idle: idle.has(seat), buzz: buzz.get(seat) ?? 0, infos: infos[seat],
     prompt: pr ? {
       kind: pr.req.kind, title: KIND_ZH[pr.req.kind] ?? '请选择', nudge: !!pr.nudge, count: pr.req.count, options: pr.req.options, optional: !!pr.req.optional,
       roles: pr.req.roles?.map((id) => ({ id, zh: zh(id), team: TEAM_ZH[ROLES[id].team] })), roleCount: pr.req.roles ? 1 : 0,
