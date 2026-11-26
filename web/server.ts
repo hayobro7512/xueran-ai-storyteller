@@ -197,7 +197,7 @@ async function runNight() {
   const G = g!;
   const script = G.s.day === 0 ? G.s.script.firstNight : G.s.script.otherNight;
   say(G.s.day === 0 ? '天黑了,请所有人闭上眼睛。' : '入夜了,请所有人闭上眼睛。');
-  phase = 'night'; nightDone = false; pending = null; awake = new Set(); prompt = new Map(); vote = null;
+  phase = 'night'; ending = false; nightDone = false; pending = null; awake = new Set(); prompt = new Map(); vote = null;
   G.night().then(() => { nightDone = true; signal(); }, (err) => { console.error('night error', err); nightDone = true; signal(); });
   for (let i = 0; i < script.length; i++) {
     const step = script[i];
@@ -272,6 +272,7 @@ async function startVote() {
   lastVote = { of: v.of, count: voters.length, voters };
   vote = null; lastAction = Date.now();
   flushPublic(); broadcast();
+  if (ending) endDayNow(); // 结束白天 was pressed during this vote
 }
 
 async function act(fn: () => Promise<void>, seat?: number) {
@@ -378,15 +379,16 @@ async function judgeMadness(G: Game) {
   for (let i = 0; i < ms.length && !G.s.dayOver; i++) await G.madVerdict(ms[i].seat, !!rulings[i]?.broke);
 }
 
+let ending = false; // 结束白天 pressed: the table shows it at once (the madness judge can take seconds)
 function endDayNow() {
-  aiRun++; turnDone?.(); stageGo?.(); speaking = null;
+  ending = true; aiRun++; turnDone?.(); stageGo?.(); speaking = null;
   return act(async () => {
     for (const [s, x] of prompt) if (x.req.kind === 'moonchild') prompt.delete(s);
     await judgeMadness(g!);
     if (!g!.s.winner) await g!.endDay();
     flushPublic();
     if (!g!.s.winner) { phase = 'night'; broadcast(); runNight().catch(console.error); brain?.summarize(g!).catch(console.error); }
-  });
+  }).finally(() => { if (phase === 'day') { ending = false; broadcast(); } }); // a rule error left it day: let the table press again
 }
 
 // AI seats nominate after the speaking turns; humans nominate from their phones.
@@ -482,8 +484,8 @@ function onTable(msg: any) {
     scriptId = msg.id; broadcast();
   } else if (msg.t === 'begin' && phase === 'handout') { // table override when a phone has dropped
     ready = new Set(members.map((_, i) => i)); maybeBegin();
-  } else if (msg.t === 'endDay' && phase === 'day' && g && !vote) {
-    endDayNow();
+  } else if (msg.t === 'endDay' && phase === 'day' && g && !ending) { // during a vote: end the day when it closes
+    if (vote) { ending = true; broadcast(); } else endDayNow();
   } else if (msg.t === 'skip' && speaking) { // table: end the current speaker's turn
     turnDone?.();
   } else if (msg.t === 'advance' && phase === 'day') { // table: move on to 公聊/提名 now
@@ -534,7 +536,7 @@ function madNotice(G: Game, seat: number) {
   return m ? { role: zh(m.as), why: zh(m.kind) } : null;
 }
 function snapTable() {
-  return { t: 'state', phase, voice, stage, speaking: speaking && g ? { seat: speaking.seat, name: seatName(speaking.seat), endsAt: speaking.endsAt, wrap: !!speaking.wrap } : null,
+  return { t: 'state', phase, voice, stage, ending, speaking: speaking && g ? { seat: speaking.seat, name: seatName(speaking.seat), endsAt: speaking.endsAt, wrap: !!speaking.wrap } : null,
     adv: phase === 'day' && stage !== 'nominate' && humans().length ? advCount() : null, scripts, script: scriptId, ready: { done: ready.size, total: members.length }, roster: members.map((x) => x.name), ai: members.map((x) => !!x.ai), canAi: !!makeBrain, chat: chatLog.slice(-40), pubLog, slot, day: g?.s.day ?? 0,
     alive: g ? g.s.players.map((p) => ({ name: p.name, seat: p.seat, alive: p.alive })) : [],
     vote: vote ? { by: seatNameSafe(vote.by), of: seatNameSafe(vote.of), done: vote.hands.size, total: vote.eligible.length } : null,

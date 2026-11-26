@@ -34,6 +34,11 @@ assert.equal(T.roster.length, 7);
 table.send(JSON.stringify({ t: 'start' }));
 const t0 = Date.now();
 while (T.phase !== 'over' && Date.now() - t0 < 60000) {
+  if (T.phase === 'day' && T.vote && !seen.has('endInVote')) { // 结束白天 during a vote: night follows once the vote closes
+    const d = T.day; seen.add('endInVote'); table.send(JSON.stringify({ t: 'endDay' }));
+    const t1 = Date.now(); while (T.phase === 'day' && T.day === d && Date.now() - t1 < 8000) await new Promise((r) => setTimeout(r, 100));
+    assert.ok(T.phase !== 'day' || T.day !== d, 'endDay during a vote ended the day'); continue;
+  }
   if (T.phase === 'day' && T.stage === 'nominate' && !T.vote) { await new Promise((r) => setTimeout(r, 1500)); if (T.phase === 'day' && !T.vote) { nights++; table.send(JSON.stringify({ t: 'endDay' })); } }
   await new Promise((r) => setTimeout(r, 200));
 }
