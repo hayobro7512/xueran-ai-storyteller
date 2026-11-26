@@ -199,16 +199,20 @@ async function runNight() {
   say(G.s.day === 0 ? '天黑了,请所有人闭上眼睛。' : '入夜了,请所有人闭上眼睛。');
   phase = 'night'; ending = false; nightDone = false; pending = null; awake = new Set(); prompt = new Map(); vote = null;
   G.night().then(() => { nightDone = true; signal(); }, (err) => { console.error('night error', err); nightDone = true; signal(); });
-  for (let i = 0; i < script.length; i++) {
-    const step = script[i];
-    slot = { i: i + 1, total: script.length, role: stepName(step) };
-    say(callOf(step));
+  // One 恶魔 slot for all script demons (they sit together in the night order); there is only one per game.
+  const isDemon = (x: string) => (ROLES as any)[x]?.team === 'demon';
+  const groups: string[][] = [];
+  for (const x of script) { const last = groups.at(-1); if (last && isDemon(x) && isDemon(last[0])) last.push(x); else groups.push([x]); }
+  for (let i = 0; i < groups.length; i++) {
+    const grp = groups[i], step = grp[0], demon = isDemon(step);
+    slot = { i: i + 1, total: groups.length, role: demon ? '恶魔' : stepName(step) };
+    say(demon ? '恶魔请睁眼。' : callOf(step));
     broadcast();
     const started = Date.now(); // before waitIdle: slow storyteller calls eat into the slot instead of lengthening it
     let len = slotLen();
     await waitIdle();
     // A step can ask more than once (Ravenkeeper, a gained ability). Demons all ask with kind 'imp'.
-    for (let p = curPending(); p && (p.req.kind === step || G.ability(G.s.players[p.req.seat]) === step); p = curPending()) {
+    for (let p = curPending(); p && (grp.includes(p.req.kind) || grp.includes(G.ability(G.s.players[p.req.seat])!) || (demon && p.req.kind === 'imp')); p = curPending()) {
       const engineRes = p.resolve;
       const rand = () => G.shuffle(p.req.options.filter((o) => G.s.players[o].alive)).slice(0, p.req.count);
       let picked: number[], roles: string[] | undefined;
@@ -232,13 +236,13 @@ async function runNight() {
       engineRes(picked, roles);
       await waitIdle();
     }
-    const got = deliver(step);
+    const got = grp.flatMap(deliver);
     wake(got);
     if (got.some((x) => !members[x]?.ai)) len = Math.max(len, SLOT_MS); // a human needs time to read
     broadcast();
     await sleep(Math.max(0, len - (Date.now() - started)));
     awake = new Set();
-    say(closeOf(step));
+    say(demon ? '恶魔请闭眼。' : closeOf(step));
     broadcast();
   }
   await waitIdle();
