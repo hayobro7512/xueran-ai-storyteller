@@ -1,18 +1,21 @@
 // Smoke test: 7 bot "phones" + a table client play one full game over real WebSockets.
-process.env.SLOT_MS = '30'; process.env.VOTE_MS = '800'; process.env.SPEAK_MS = '100'; process.env.IDLE_MS = '600'; process.env.NUDGE_MS = '40,90'; process.env.AI_GAP_MS = '10'; process.env.PORT = '3917';
+process.env.SLOT_MS = '30'; process.env.VOTE_MS = '800'; process.env.IDLE_MS = '600'; process.env.NUDGE_MS = '40,90'; process.env.AI_GAP_MS = '10'; process.env.PORT = '3917';
 import assert from 'node:assert';
 import { WebSocket } from 'ws';
-const { server } = await import('../server.ts');
+const { server, heardLog } = await import('../server.ts');
 await new Promise<void>((r) => server.listen(3917, r));
 const url = 'ws://localhost:3917';
 const open = (p = '') => new Promise<WebSocket>((r) => { const w = new WebSocket(url + p); w.on('open', () => r(w)); });
 const table = await open('/ws-table');
-let T: any; const seen = new Set<string>(); // seen in the handler: states pass quickly
-table.on('message', (d) => { T = JSON.parse(String(d)); if (T.adv) seen.add(T.stage); if (T.speaking?.wrap) seen.add('wrap'); });
+let T: any, said: number | null = null; const seen = new Set<string>(), claimed = new Set<number>(); // seen in the handler: states pass quickly
+table.on('message', (d) => {
+  T = JSON.parse(String(d)); if (T.adv) seen.add(T.stage);
+  if (T.talker && T.talker.seat !== said) { said = T.talker.seat; claimed.add(said!); table.send(JSON.stringify({ t: 'heard', text: '我是好人' })); } // table mic hears whoever tapped 我在说话
+});
 let toasts = 0, infos = 0, nights = 0, idles = 0;
 const bots = await Promise.all(Array.from({ length: 7 }, async (_, i) => {
   const w = await open(); w.send(JSON.stringify({ t: 'join', name: 'bot' + i }));
-  let cur: any, picking = false, tapping = false;
+  let cur: any, picking = false, tapping = false, was = '';
   w.on('message', (d) => {
     const s = cur = JSON.parse(String(d)); if (s.t !== 'state') return;
     if (s.toast) toasts++;
@@ -22,7 +25,8 @@ const bots = await Promise.all(Array.from({ length: 7 }, async (_, i) => {
     // bots pick randomly: always taking the first option made Monk and Imp cancel each other forever (day 26+, never ends)
     // confirm after a short think (sometimes past the first NUDGE_MS reminder); the night waits for it
     if (s.prompt && !picking) { picking = true; setTimeout(() => { picking = false; const s = cur; if (!s.prompt) return; const o = s.prompt.options.filter((x: number) => s.players[x].alive); const r = s.prompt.roles ?? []; w.send(JSON.stringify({ t: 'choose', seats: o.sort(() => Math.random() - 0.5).slice(0, s.prompt.count), roles: r.length ? [r[Math.floor(Math.random() * r.length)].id] : [] })); }, seen.has("nudge") ? Math.random() * 150 : 120); }
-    if (s.speaking?.mine && s.speaking.wrap) w.send(JSON.stringify({ t: 'done' })); // talk past the reminder, then end the turn
+    if (s.phase === 'day' && s.stage === 'talk' && was !== 'talk' && Math.random() < 0.5) w.send(JSON.stringify({ t: 'talking' })); // 我在说话, sometimes
+    was = s.stage;
     if (s.adv?.can && !tapping) { tapping = true; setTimeout(() => { tapping = false; if (cur.adv?.can && (!cur.adv.mine || Math.random() < 0.2)) w.send(JSON.stringify({ t: 'stage' })); }, 30); } // 进入公聊/提名, sometimes take it back
     if (s.phase === 'handout' && !s.ready) w.send(JSON.stringify({ t: 'ready' }));
     if (s.vote?.canVote && s.vote.mine === null) w.send(JSON.stringify({ t: 'hand', up: Math.random() < 0.6 }));
@@ -46,8 +50,9 @@ while (T.phase !== 'over' && Date.now() - t0 < 60000) {
 if (T.phase !== 'over') console.log('STUCK', JSON.stringify({ph:T.phase,day:T.day,slot:T.slot,vote:T.vote,alive:T.alive.filter((p:any)=>p.alive).length,last:T.pubLog.slice(-3)}));
 assert.equal(T.phase, 'over', 'game finished');
 assert.ok(infos > 0, 'phones got private info');
-for (const k of ['private', 'talk', 'wrap', 'nudge']) assert.ok(seen.has(k), 'saw ' + k);
-const said = T.voice.map((v: any) => v.text).join('|');
-assert.ok(!said.includes('下一位') && /游戏结束.*公布所有人的身份/.test(said), 'voice announces winner and roles: ' + said.slice(-200));
+for (const k of ['private', 'talk', 'nudge']) assert.ok(seen.has(k), 'saw ' + k);
+assert.ok(heardLog().some((h: any) => claimed.has(h.seat)), 'a heard line was credited to the 我在说话 claimer');
+const spoken = T.voice.map((v: any) => v.text).join('|');
+assert.ok(!/轮流发言|号发言/.test(spoken) && /游戏结束.*公布所有人的身份/.test(spoken), 'voice announces winner and roles: ' + spoken.slice(-200));
 console.log(`ok (${process.env.SCRIPT ?? 'tb'}): game over after`, nights, 'days;', T.pubLog.at(-1)?.slice(0, 40), `toasts=${toasts} idle-wakes=${idles}`);
 bots.forEach((w) => w.close()); table.close(); server.close(); process.exit(0);
