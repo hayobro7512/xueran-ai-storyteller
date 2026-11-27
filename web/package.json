@@ -1,3 +1,14 @@
-{ "name": "botc-web", "private": true, "type": "module",
-  "scripts": { "start": "node --env-file-if-exists=../.env server.ts", "test": "node test/smoke.ts && SCRIPT=jiangcheng-jue node test/smoke.ts && node test/ai.ts" },
-  "dependencies": { "qrcode": "^1.5.4", "ws": "^8.18.0" } }
+{
+  "name": "botc-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "postinstall": "npm i --prefix ../storyteller --no-audit --no-fund",
+    "start": "node --env-file-if-exists=../.env server.ts",
+    "test": "node test/smoke.ts && SCRIPT=jiangcheng-jue node test/smoke.ts && node test/ai.ts"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "ws": "^8.18.0"
+  }
+}
