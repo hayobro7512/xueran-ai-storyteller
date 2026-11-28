@@ -1,9 +1,9 @@
-# 血染钟楼 AI 说书人 (private, free, for our own group)
+# 血染钟楼 AI 说书人 (free, non-commercial fan project)
 
 In-person 血染钟楼 with no human storyteller. Scripts: 暗流涌动 (Trouble Brewing) and 江城·决 (12p and up, all 15 extra roles); 江城·启 and 梦殒春宵 are in scripts/ but not playable yet. A laptop runs the table screen and speaker; each player uses their phone.
 
 ## Run a game
-Needs Node 24+ (runs .ts directly) and access to this private repo.
+Needs Node 24+ (runs .ts directly).
 ```
 git clone https://github.com/hayobro7512/xueran-ai-storyteller && cd xueran-ai-storyteller/web
 npm i && npm start      # npm i also installs ../storyteller; loads ../.env if present
@@ -28,4 +28,4 @@ No key = free code-only storyteller, no AI seats. With a key: Claude Sonnet stor
 
 ## Not done
 Real-phone test, balance tuning with real games, Travellers/jinxes, WeChat mini-program (web page opens inside WeChat for now).
-Role names/text belong to The Pandemonium Institute: keep this private and free unless licensed.
+Unofficial fan project, not affiliated with The Pandemonium Institute, which owns Blood on the Clocktower and its role names and text. Free and non-commercial.
